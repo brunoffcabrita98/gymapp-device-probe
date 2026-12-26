@@ -35,7 +35,7 @@ O workflow [.github/workflows/ios-probe.yml](.github/workflows/ios-probe.yml) s�
 
 Repositório de destino: [brunoffcabrita98/gymapp-device-probe](https://github.com/brunoffcabrita98/gymapp-device-probe), criado como público com autorização do proprietário. O workflow está limitado a repositórios públicos para não iniciar runners macOS sujeitos às quotas/faturação de repositórios privados. Nenhum dado pessoal de saúde ou credencial deve fazer parte dos ficheiros.
 
-Ferramentas fixadas: runner `macos-26`, Xcode 26.6, XcodeGen 2.49.1 com checksum SHA-256 e ações GitHub referenciadas por commit. Node usa a linha 24. A imagem macOS pode mudar; o workflow deve falhar se a versão Xcode selecionada deixar de existir.
+Ferramentas fixadas: runner standard `macos-26` ou `macos-26-intel` (alternativa de capacidade), Xcode 26.6, XcodeGen 2.49.1 com checksum SHA-256 e ações GitHub referenciadas por commit. Node usa a linha 24. A imagem macOS pode mudar; o workflow deve falhar se a versão Xcode selecionada deixar de existir.
 
 O workflow executa verificações Node, testes Swift do protocolo, geração do projeto e arquivo Release para dispositivos. Verifica plataforma dos binários, identificadores e relação iPhone/Watch antes de produzir o pacote.
 

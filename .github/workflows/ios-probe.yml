@@ -12,19 +12,27 @@ on:
           - iphone
           - watch
           - health
+      runner:
+        description: Runner macOS standard (Intel como alternativa de capacidade)
+        required: true
+        default: macos-26
+        type: choice
+        options:
+          - macos-26
+          - macos-26-intel
 
 permissions:
   contents: read
 
 concurrency:
-  group: device-probe-${{ github.ref }}-${{ inputs.variant }}
+  group: device-probe-${{ github.ref }}-${{ inputs.variant }}-${{ inputs.runner }}
   cancel-in-progress: false
 
 jobs:
   build:
     # Evita iniciar um runner macOS sujeito a quotas/faturacao de repositorios privados.
     if: github.event.repository.private == false
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
