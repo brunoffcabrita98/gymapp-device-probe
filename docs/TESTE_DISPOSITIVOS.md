@@ -1,71 +1,58 @@
-# Guião de teste — iPhone 11 Pro e Apple Watch Series 7 GPS
+# Guião de teste — GymApp completo
 
-Ambiente indicado: iOS 27.2.1, watchOS 26.6.2, Windows e conta Apple Developer gratuita. A execução física depende de assinatura e instalação bem-sucedidas.
+Equipamentos indicados: iPhone 11 Pro com iOS 27.2.1, Apple Watch Series 7 GPS com watchOS 26.6.2, Windows e conta Apple Developer gratuita. A versão anterior foi instalada no iPhone com Sideloadly; o companion Watch não foi detetado nesse teste.
 
-## Estado da entrega
+## Instalação única
 
-Separar os estados: preparado → compilado → assinado → instalado no iPhone → instalado no Watch → dados cardíacos observados → renovação validada. Não inferir um estado a partir do anterior.
+1. Confirmar que o workflow terminou com sucesso e obter `GymApp-unsigned.ipa` do artefacto da execução pretendida.
+2. Comparar `Get-FileHash -Algorithm SHA256 <ficheiro.ipa>` com o ficheiro `.sha256` incluído.
+3. Atualizar a instalação existente com a mesma identidade no Sideloadly. Não desinstalar para resolver erros sem uma cópia dos dados.
+4. Confirmar a versão e o número de build na aplicação.
+5. Consultar a aplicação Watch do iPhone para verificar se o companion incluído ficou disponível. O IPA é único; não existe outro IPA para instalar no relógio.
 
-## Preparação
+A ferramenta de assinatura tem de preservar e provisionar os identificadores iPhone e Watch e a capacidade HealthKit no Watch. A inclusão no arquivo não prova que isso aconteceu. Se o companion continuar ausente, registar a etapa e a versão do instalador; os testes iPhone podem prosseguir.
 
-1. Obter o artefacto da execução correta do workflow, identificar commit e variante e confirmar que o job terminou com sucesso.
-2. No Windows, comparar `Get-FileHash -Algorithm SHA256 <ficheiro.ipa>` com o `.sha256` incluído.
-3. Utilizar apenas um instalador cuja origem, versão, suporte à conta gratuita e comportamento com Watch tenham sido revistos.
-4. Ligar o iPhone ao Windows por USB e manter o Watch emparelhado com esse iPhone. Os passos de confiança e Developer Mode serão concluídos no equipamento quando forem necessários.
-5. Introduzir credenciais e códigos Apple apenas no fluxo de autenticação aprovado. Não os colocar em scripts, logs, GitHub ou chat.
+Introduzir credenciais e códigos Apple apenas na ferramenta de instalação. Nunca os colocar em scripts, logs, GitHub ou chat. Assinar pode criar perfis/identificadores e renovar ou revogar certificados; avaliar primeiro as aplicações afetadas antes de aceitar uma revogação.
 
-O processo de assinatura pode criar perfis/identificadores e renovar ou revogar certificados; não aceitar revogação de certificados existentes sem avaliar as aplicações afetadas. Não desinstalar aplicações existentes para resolver um erro sem uma cópia dos respetivos dados.
+## Percurso funcional iPhone
 
-## 1. Variante iphone
+Estes são critérios de aceitação a confirmar no equipamento; não constituem uma alegação de execução física prévia.
+
+| Percurso | Verificação |
+|---|---|
+| Início e navegação | Ecrãs legíveis em iPhone 11 Pro, botões acessíveis e estados vazios claros. |
+| Catálogo | Procurar exercício; combinar filtros de músculo e equipamento; consultar instruções e notas. Não devem surgir vídeos sem conteúdo real. |
+| Planos | Criar e editar um plano, adicionar e remover exercícios; reabrir e confirmar persistência. |
+| Treino | Iniciar um plano, introduzir peso/repetições e concluir séries; confirmar volume apenas das séries concluídas. |
+| Recuperação | Fechar e reabrir durante um treino; confirmar os valores já guardados e a possibilidade de continuar. |
+| Pausa | Pausar, aguardar e retomar; confirmar que a duração ativa exclui a pausa. |
+| Conclusão | Terminar um treino e consultar o resumo e o histórico; não duplicar a sessão ao reabrir. |
+| Evolução | Confirmar que recordes e estatísticas derivam dos registos reais; nenhum histórico inventado. |
+| Medições e alimentação | Guardar medições e alimentos/calorias manuais; reabrir e confirmar os valores. |
+| Cópia local | Exportar dados para localização privada e confirmar a leitura do ficheiro antes de depender da cópia. Testar importação apenas depois de preservar a exportação atual. |
+
+A importação de uma cópia pode substituir os registos locais. Rever o aviso da aplicação e guardar primeiro uma exportação atual. Não enviar exportações com medições ou histórico para o repositório público.
+
+## Watch e Saúde
+
+A instalação e a leitura no relógio continuam por validar com a conta gratuita. Confirmar primeiro que a aplicação existe no Watch e que abre; só depois avaliar comunicação e Saúde.
 
 | Ação | Resultado esperado |
 |---|---|
-| Assinar e instalar `GymProbe-iphone-unsigned.ipa` | Aplicação GymApp Prova instalada; nenhuma permissão Saúde solicitada. |
-| Abrir | Variante `iphone`, versão e build visíveis. |
-| Tocar três vezes em Registar série local | Contador aumenta três unidades. |
-| Fechar e reabrir | Contador mantém o valor. |
-| Consultar ligação | Emparelhamento, instalação da app Watch e contacto imediato apresentados separadamente. A variante iphone não inclui companion. |
+| Abrir ambas as aplicações | Emparelhamento, instalação e contacto imediato apresentados como estados separados. Sessão de comunicação ativa não significa app instalada. |
+| Enviar mensagem | Mensagem e confirmação quando os dispositivos estão disponíveis; erros explícitos quando não estão. |
+| Iniciar sessão no Watch | Pedido de autorização HealthKit por ação do utilizador, seguido de estado de execução ou erro. |
+| Aguardar com o relógio no pulso | Amostra cardíaca real e hora de medição, ou indicação de ausência de dados; sem valores fabricados. |
+| Pausar e retomar no Watch | Estado refletido no telefone após receção. |
+| Terminar e guardar | Termina e cria um treino real na Saúde. |
+| Nova sessão, seguida de descartar | Termina sem criar outro treino na Saúde. |
 
-Registar apenas build, etapa e erro expurgado de dados privados. Se a assinatura/instalação falhar, resolver essa etapa antes de avançar.
+Para uma sessão apenas de diagnóstico, escolher **Descartar sessão**. Não eliminar outros treinos para limpar a prova. Não terminar forçadamente o processo Watch durante uma sessão: a recuperação HealthKit após esse encerramento não está implementada.
 
-## 2. Variante watch
+Comparar a hora das amostras e a origem. Não comparar uma média da sessão com uma amostra instantânea. O valor pode ficar visível após o fim; avaliar sempre estado e hora. Dados do Watch demonstram transporte e apresentação das amostras, não uma validação independente do sensor ou do exercício.
 
-Atualizar o mesmo identificador iPhone com `GymProbe-watch-unsigned.ipa`; o instalador tem de assinar e provisionar também o target `.watchkitapp`. Confirmar a instalação no relógio através da aplicação Watch do iPhone; não assumir que o instalador a fez automaticamente.
+## Renovação e evidência
 
-| Ação | Resultado esperado |
-|---|---|
-| Abrir ambas as aplicações | Ligação ativa e contacto imediato disponível quando o sistema o permitir. |
-| Enviar mensagem no iPhone | Mensagem do iPhone recebida no Watch e confirmação no remetente. |
-| Enviar mensagem no Watch | Mensagem do Watch visível no iPhone. |
-| Bloquear/reabrir iPhone | Estado da ligação atualizado; entregas em segundo plano podem demorar. |
-| Consultar contador iPhone | Valor anterior preservado se a atualização manteve identidade e armazenamento. |
+Confirmar re-assinatura com a mesma identidade e preservação dos dados. Repetir após a validade do perfil pessoal antes de considerar a via gratuita adequada ao uso regular.
 
-Nenhuma permissão Saúde deve ser pedida nesta variante. Registar uma falha de instalação Watch separadamente de uma falha de comunicação.
-
-## 3. Variante health
-
-Atualizar com `GymProbe-health-unsigned.ipa`. Só o target Watch pede a capacidade HealthKit. O primeiro pedido de acesso deve surgir apenas depois de tocar em **Iniciar sessão** no relógio.
-
-**Impacto:** terminar e guardar cria um treino real na aplicação Saúde. Para uma sessão apenas de diagnóstico, escolher **Descartar sessão**; não apagar depois outros treinos para limpar esta prova.
-
-| Ação | Resultado esperado |
-|---|---|
-| Iniciar sessão e responder às permissões | Estado de início/execução ou erro explícito; sem batimentos inventados. |
-| Aguardar uma leitura com o relógio no pulso | Batimentos e hora da amostra no Watch; os mesmos dados chegam ao iPhone. A cadência depende do sistema/sensor. |
-| Registar uma série | Contador do Watch aumenta e é refletido no iPhone. |
-| Pausar e retomar | Mudança de estado em ambos os dispositivos. |
-| Bloquear o iPhone e registar outra série no relógio | Depois de reabrir e sincronizar, o último total e estado são recuperados, sem incremento duplicado. |
-| Terminar e guardar | Sessão termina, um treino é guardado na Saúde e o iPhone recebe o estado final. |
-| Nova sessão, seguida de descartar | Sessão termina sem guardar outro treino na Saúde. |
-
-Comparar a hora das amostras e a origem. Não comparar uma média da sessão com uma amostra instantânea. O valor pode ficar visível depois do fim; verificar sempre o estado e a hora. Dados recebidos do Watch não constituem validação independente do exercício ou do sensor.
-
-Não terminar forçadamente o processo Watch durante esta prova; a recuperação de sessões após encerramento do processo não foi implementada. Confirmar que não fica um treino ativo depois de concluir ou descartar.
-
-## 4. Renovação
-
-Confirmar re-assinatura/atualização com a mesma identidade, funcionamento do companion e preservação do contador/último estado. Repetir após o ciclo de sete dias antes de considerar a via gratuita adequada ao uso regular.
-
-## Evidência a registar
-
-Variante, commit, número de build, versões da ferramenta de instalação/iOS/watchOS, etapa atingida, resultado e erro sem dados privados. Nunca anexar perfis, certificados, palavras-passe, UDIDs, ficheiros de emparelhamento ou exportações Saúde ao repositório.
+Registar build, commit, versões do instalador/iOS/watchOS, etapa atingida, resultado e erro expurgado de dados privados. Nunca anexar perfis, certificados, palavras-passe, UDIDs, ficheiros de emparelhamento ou exportações Saúde ao repositório.

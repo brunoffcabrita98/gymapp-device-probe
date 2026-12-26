@@ -15,12 +15,12 @@ function plistValue(value) {
 export const plist = value => `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">${plistValue(value)}</plist>\n`;
 
 export function specification(variant, directory, config) {
-  if (!['iphone', 'watch', 'health'].includes(variant)) throw new Error('Variante inválida. Usar iphone, watch ou health.');
+  if (variant !== 'full') throw new Error('O único pacote suportado é full (iPhone, Watch e Saúde).');
   if (!/^[a-zA-Z][a-zA-Z0-9-]*(\.[a-zA-Z][a-zA-Z0-9-]*){2,}$/.test(config.bundleId)) throw new Error('Bundle ID inválido.');
   if (!/^\d+$/.test(config.buildNumber)) throw new Error('buildNumber tem de ser inteiro positivo.');
   if (Number(config.buildNumber) < 1) throw new Error('buildNumber tem de ser positivo.');
-  const companion = variant !== 'iphone';
-  const health = variant === 'health';
+  const companion = true;
+  const health = true;
   const source = path => relative(directory, resolve(root, path)).replaceAll('\\', '/');
   const baseInfo = {
     CFBundleDisplayName: config.displayName,
@@ -67,6 +67,14 @@ export function specification(variant, directory, config) {
     if (health) files['Watch.entitlements'] = plist({ 'com.apple.developer.healthkit': true,
       'com.apple.developer.healthkit.access': [] });
   }
+  targets.GymProbeUITests = {
+    type: 'bundle.ui-testing', platform: 'iOS', deploymentTarget: config.iOS,
+    sources: [{ path: source('Native/UITests') }],
+    dependencies: [{ target: 'GymProbe', link: false, embed: false }],
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: `${config.bundleId}.uitests`,
+      TEST_TARGET_NAME: 'GymProbe', GENERATE_INFOPLIST_FILE: 'YES',
+      TARGETED_DEVICE_FAMILY: '1', SKIP_INSTALL: 'YES' } }
+  };
   return { files, project: {
     name: 'GymProbe', options: { minimumXcodeGenVersion: '2.49.1', developmentLanguage: 'pt',
       createIntermediateGroups: true },
@@ -74,13 +82,20 @@ export function specification(variant, directory, config) {
       CODE_SIGN_STYLE: 'Automatic', GENERATE_INFOPLIST_FILE: 'NO', ENABLE_USER_SCRIPT_SANDBOXING: 'YES',
       MARKETING_VERSION: config.version, CURRENT_PROJECT_VERSION: config.buildNumber,
       LD_RUNPATH_SEARCH_PATHS: ['$(inherited)', '@executable_path/Frameworks'] } },
-    targets, schemes: { GymProbe: { build: { targets: { GymProbe: 'all' } },
-      run: { config: 'Debug' }, archive: { config: 'Release' } } }
+    targets, schemes: {
+      GymProbe: { build: { targets: { GymProbe: 'all' } },
+        run: { config: 'Debug' }, archive: { config: 'Release' } },
+      GymProbeUITests: { build: { targets: { GymProbe: 'test', GymProbeUITests: 'test' } },
+        run: { config: 'Debug', executable: 'GymProbe' },
+        test: { config: 'Debug', targets: [{ name: 'GymProbeUITests', parallelizable: false }],
+          language: 'pt', region: 'PT', captureScreenshotsAutomatically: true,
+          deleteScreenshotsWhenEachTestSucceeds: false } }
+    }
   } };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const variant = process.argv[2] ?? 'iphone';
+  const variant = process.argv[2] ?? 'full';
   const directory = resolve(root, 'build', variant);
   const config = JSON.parse(readFileSync(resolve(root, 'probe.config.json'), 'utf8'));
   if (process.env.PROBE_BUILD_NUMBER) config.buildNumber = process.env.PROBE_BUILD_NUMBER;

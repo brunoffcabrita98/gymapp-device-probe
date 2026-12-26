@@ -20,10 +20,9 @@ struct WatchView: View {
                 VStack(spacing: 12) {
                     Text(link.reachable ? "iPhone disponível" : "iPhone sem contacto imediato")
                         .font(.caption).foregroundStyle(.secondary)
-                    Button("Enviar mensagem") { link.sendPing() }.disabled(!link.activated)
-                    if let ping = link.lastPing { Text(ping.message).font(.caption) }
                     #if HEALTH_PROBE
                     Divider()
+                    Image(systemName: "heart.fill").font(.largeTitle).foregroundStyle(.green)
                     Text(workout.status).font(.headline)
                     if let rate = workout.heartRate {
                         Text("\(rate.formatted(.number.precision(.fractionLength(0)))) bpm")
@@ -33,14 +32,14 @@ struct WatchView: View {
                         }
                     } else { Text("Sem amostras cardíacas").font(.caption) }
                     if workout.active {
-                        Text("Séries: \(workout.sets)")
+                        Text("Séries no Watch: \(workout.sets)")
                         Button("Registar série") { workout.recordSet() }.disabled(workout.paused || workout.busy)
                         Button(workout.paused ? "Retomar" : "Pausar") { workout.togglePause() }.disabled(workout.busy)
                         Button("Terminar e guardar") { workout.finish() }.tint(.orange).disabled(workout.busy)
                         Button("Descartar sessão", role: .destructive) { workout.discard() }.disabled(workout.busy)
                     } else {
                         Button("Iniciar sessão") { workout.start() }.disabled(workout.busy)
-                        Text("Pede acesso à Saúde. Terminar e guardar acrescenta um treino à Saúde; descartar não o guarda.")
+                        Text("Inicia também o teu plano no iPhone. Esta sessão recolhe o pulso; terminar e guardar acrescenta o treino à Saúde.")
                             .font(.caption2).foregroundStyle(.secondary)
                     }
                     #else

@@ -1,7 +1,7 @@
 {
   "bundleId": "com.brunoffcabrita98.gymapp.probe",
-  "displayName": "GymApp Prova",
-  "version": "0.1.0",
+  "displayName": "GymApp",
+  "version": "0.2.0",
   "buildNumber": "1",
   "iOS": "16.0",
   "watchOS": "10.0"

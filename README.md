@@ -1,78 +1,57 @@
-# GymApp — prova iPhone / Apple Watch
+# GymApp
 
-Protótipo nativo para verificar instalação com conta Apple gratuita, comunicação entre dispositivos e leitura de frequência cardíaca. Projeto pessoal, sem servidor, conta na aplicação, serviços pagos ou dependências Swift externas.
+Aplicação pessoal de ginásio para iPhone, com armazenamento local e aplicação Apple Watch incluída. A versão 0.2.0 evolui a prova de instalação para a primeira versão funcional. Não necessita de servidor, conta na aplicação ou subscrição.
 
-Este protótipo foi escrito especificamente para a prova de infraestrutura. Ainda não é o fork funcional do OpenGym e não inclui código ou media desse projeto. A análise anterior do OpenGym permanece no diretório local de trabalho.
+## Um único pacote
 
-## Variantes e ordem de teste
+A entrega é sempre **GymApp-unsigned.ipa**. Inclui a aplicação iPhone e o companion Watch com o código de treino HealthKit. Não existem IPAs separados para iPhone, Watch ou Saúde.
 
-| Variante | Conteúdo | Objetivo |
-|---|---|---|
-| `iphone` | Uma aplicação iPhone, sem permissões de saúde | Instalar, abrir e confirmar persistência do contador local. |
-| `watch` | iPhone e companion Watch, sem HealthKit | Instalar no relógio e trocar mensagens. |
-| `health` | iPhone e Watch; HealthKit apenas no relógio | Iniciar uma sessão manualmente, receber batimentos e terminar ou descartar. |
+O identificador iPhone mantém-se `com.brunoffcabrita98.gymapp.probe` para permitir atualizar a instalação anterior. A preservação dos dados depende de o instalador manter a identidade e o armazenamento. A aplicação anterior foi instalada no iPhone com Sideloadly; a instalação no Watch não foi conseguida nessa prova.
 
-As três variantes usam o mesmo identificador de aplicação iPhone para permitir testar uma atualização. A preservação dos dados depende de manter identificadores e assinatura coerentes; tem de ser comprovada no instalador escolhido.
+Incluir o companion no IPA não garante que o instalador o assine e provisione. A instalação com conta gratuita no Apple Watch continua por validar. A capacidade HealthKit declarada no projeto tem de ser preservada no perfil de assinatura do Watch para funcionar num dispositivo.
 
-Configuração própria em [probe.config.json](probe.config.json). Sem Team ID, certificados, credenciais, perfis, App Groups, widgets, compras, NFC ou Associated Domains.
+## Desenvolvimento e armazenamento
 
-## Verificação local no Windows
+A interface iPhone é SwiftUI; modelos e protocolo de comunicação usam Foundation. O catálogo inicial contém descrições próprias e símbolos do sistema, sem vídeos ou fotografias extraídos de terceiros. As demonstrações do OpenGym ficam pendentes da integração compatível com as respetivas condições de licença; não são apresentadas como vídeos disponíveis nesta entrega.
+
+Os registos de treino, planos, medições e alimentação são locais. Não existe backend social, rankings entre utilizadores, pesquisa de ginásios nem aconselhamento automático de treino ou nutrição nesta versão. Valores de calorias introduzidos pelo utilizador não constituem uma recomendação clínica.
+
+Não desinstalar a aplicação para resolver uma atualização sem exportar previamente os dados. A desinstalação pode eliminar o armazenamento local. Exportações contêm informação pessoal: guardar em local privado e nunca anexar ao repositório público.
+
+## Verificação no Windows
 
 Requisito: Node 22 ou posterior. Não é necessário `npm install`.
 
 ```powershell
 npm run check
-node scripts/generate-project.mjs iphone
-node scripts/generate-project.mjs watch
-node scripts/generate-project.mjs health
+node scripts/generate-project.mjs
 ```
 
-A geração escreve especificações JSON para XcodeGen e plists em `build/<variante>/`. Não compila aplicações Apple no Windows.
+A geração escreve a especificação XcodeGen e os plists em `build/full/`. Compilar aplicações Apple exige macOS/Xcode; o Windows valida o gerador e os respetivos testes. Os testes Swift são executados no runner macOS.
 
-## Compilação no GitHub
+## Compilação
 
-O workflow [.github/workflows/ios-probe.yml](.github/workflows/ios-probe.yml) só arranca manualmente. Selecionar **Actions → Build minimo iPhone e Watch → Run workflow**, começando por `iphone`.
+O workflow [.github/workflows/ios-probe.yml](.github/workflows/ios-probe.yml) arranca em alterações de `main` ou manualmente em **Actions → Build GymApp completo → Run workflow**. O runner predefinido é `macos-26-intel`; `macos-26` continua disponível na execução manual. Não há seleção de variantes.
 
-Repositório de destino: [brunoffcabrita98/gymapp-device-probe](https://github.com/brunoffcabrita98/gymapp-device-probe), criado como público com autorização do proprietário. O workflow está limitado a repositórios públicos para não iniciar runners macOS sujeitos às quotas/faturação de repositórios privados. Nenhum dado pessoal de saúde ou credencial deve fazer parte dos ficheiros.
+O repositório [brunoffcabrita98/gymapp-device-probe](https://github.com/brunoffcabrita98/gymapp-device-probe) é público. O workflow exige essa condição antes de iniciar o runner. Não contém segredos Apple, certificados, perfis, dados de saúde nem assinatura automática.
 
-Ferramentas fixadas: runner standard `macos-26` ou `macos-26-intel` (alternativa de capacidade), Xcode 26.6, XcodeGen 2.49.1 com checksum SHA-256 e ações GitHub referenciadas por commit. Node usa a linha 24. A imagem macOS pode mudar; o workflow deve falhar se a versão Xcode selecionada deixar de existir.
+Ferramentas fixadas: Xcode 26.6, XcodeGen 2.49.1 com checksum e ações GitHub referenciadas por commit. Node usa a linha 24. A imagem macOS pode mudar; o workflow falha se o Xcode selecionado deixar de existir.
 
-O workflow executa verificações Node, testes Swift do protocolo, geração do projeto e arquivo Release para dispositivos. Verifica plataforma dos binários, identificadores e relação iPhone/Watch antes de produzir o pacote.
+A pipeline executa os testes Node e Swift, compila o arquivo Release e verifica os dois executáveis de dispositivo, os identificadores, a relação iPhone/Watch, a igualdade das versões e a declaração HealthKit do target Watch. Depois produz um único IPA e executa um percurso de interface no simulador: iniciar treino livre, adicionar exercício, concluir uma série, reabrir o processo, retomar, guardar e consultar o histórico. Esse teste também recolhe capturas dos ecrãs. Uma falha no teste de interface faz falhar o workflow; o IPA já compilado e os logs continuam a ser disponibilizados para diagnóstico.
 
-Artefacto: `gymapp-probe-<variante>-<execução>`, retido sete dias, contendo em caso de sucesso:
+O artefacto `gymapp-completo-<execução>` é retido durante sete dias e inclui, em caso de sucesso:
 
-- `GymProbe-<variante>-unsigned.ipa`;
-- checksum `.sha256`;
-- `build-metadata.json` com commit, variante, versões e hashes dos executáveis;
-- log/resultados de compilação e guião de teste.
+- `GymApp-unsigned.ipa` e checksum SHA-256;
+- `build-metadata.json`, com commit, versão, build e hashes dos executáveis;
+- logs de compilação e guião de teste;
+- `UITests.xcresult` e capturas anexas dos ecrãs, quando a execução do simulador as produzir.
 
-Um artefacto pode conter apenas logs quando o build falha. A existência de um ZIP de artefactos não prova sucesso. Um **IPA sem assinatura não fica instalável por ser copiado para o iPhone**. A assinatura e instalação são a etapa seguinte, com intervenção do utilizador.
+A existência de um ZIP de artefactos não prova sucesso: uma compilação falhada pode disponibilizar apenas logs. O IPA produzido está **sem assinatura** e requer assinatura e instalação pelo utilizador. A verificação da declaração HealthKit não prova que o instalador final tenha provisionado essa capacidade.
 
-## Assinatura e instalação
+## Teste nos equipamentos
 
-Não há credenciais ou perfis Apple em CI e não se executa assinatura automática. A conta gratuita não disponibiliza TestFlight nem distribuição App Store. Os perfis pessoais expiram após sete dias.
+Consultar [docs/TESTE_DISPOSITIVOS.md](docs/TESTE_DISPOSITIVOS.md). Separar sempre compilação, assinatura, instalação iPhone, instalação Watch, comunicação e leitura de amostras cardíacas.
 
-Para o iPhone, avaliar um instalador Windows com suporte a contas gratuitas. Para o Watch, a via gratuita identificada continua experimental: a capacidade de instalar uma aplicação iPhone não demonstra suporte ao companion. A ferramenta exata deve ser confirmada antes de autenticar.
+Na aplicação Watch, o treino de Saúde começa por ação no relógio. **Terminar e guardar** cria um treino real na aplicação Saúde; **Descartar sessão** termina sem o guardar. Não existem batimentos ou calorias simulados. A última amostra recebida pode estar desatualizada e deve ser avaliada com a respetiva hora.
 
-Uma instalação com assinatura pessoal pode criar certificados, perfis e App IDs. Antes de a executar é necessário verificar que não revoga certificados usados por outras aplicações. A autenticação, confirmação de confiança e Developer Mode são efetuados pelo utilizador, fora do chat.
-
-Instruções e critérios: [docs/TESTE_DISPOSITIVOS.md](docs/TESTE_DISPOSITIVOS.md).
-
-## Limites da prova
-
-- O contador, o último estado de treino recebido e as suas amostras ficam no armazenamento local da aplicação. Não se recolhe um histórico contínuo de saúde.
-- O treino só começa por ação no Watch. Concluir na variante `health` guarda um treino real na aplicação Saúde; **Descartar sessão** termina sem o guardar.
-- A aplicação Saúde pode não disponibilizar amostras lidas mesmo depois de o pedido de autorização terminar com sucesso. A UI mantém a indicação de ausência de amostras.
-- Dados antigos mostram a hora da amostra; não são apresentados como medição atual garantida.
-- O Watch é o único sensor desta prova; a comparação valida o transporte e a apresentação, não a precisão independente do sensor.
-- Não existe recuperação de uma sessão HealthKit após término forçado do processo Watch. Essa recuperação pertence a uma etapa posterior. Não terminar o processo durante um treino em curso; concluir ou descartar primeiro.
-- Não há ainda plano de treino, descanso temporizado, catálogo, importação de alimentação ou sincronização social.
-
-## Fontes técnicas
-
-- [Contas Apple e perfis pessoais](https://developer.apple.com/help/account/basics/about-your-developer-account).
-- [HealthKit: sessões de treino](https://developer.apple.com/documentation/healthkit/running-workout-sessions).
-- [WatchConnectivity](https://developer.apple.com/documentation/watchconnectivity).
-- [Processamento de treino em segundo plano](https://developer.apple.com/documentation/bundleresources/information-property-list/wkbackgroundmodes).
-- [XcodeGen: especificação](https://github.com/yonaskolb/XcodeGen/blob/2.49.1/Docs/ProjectSpec.md).
-- [Runners GitHub](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+A recuperação de uma sessão HealthKit depois do encerramento forçado do processo Watch ainda não foi implementada. Concluir ou descartar a sessão antes de encerrar a aplicação do relógio. Os contadores de séries do teste Watch e os registos detalhados de séries do iPhone são estruturas diferentes; não assumir sincronização bidirecional dos planos ou do histórico.

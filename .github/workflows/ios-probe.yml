@@ -1,19 +1,12 @@
-name: Build minimo iPhone e Watch
+name: Build GymApp completo
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
-      variant:
-        description: Variante da prova
-        required: true
-        default: iphone
-        type: choice
-        options:
-          - iphone
-          - watch
-          - health
       runner:
-        description: Runner macOS standard (Intel como alternativa de capacidade)
+        description: Runner macOS standard
         required: true
         default: macos-26-intel
         type: choice
@@ -25,18 +18,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: device-probe-${{ github.ref }}-${{ inputs.variant }}-${{ inputs.runner }}
+  group: gymapp-${{ github.ref }}-${{ github.event.inputs.runner || 'macos-26-intel' }}
   cancel-in-progress: false
 
 jobs:
   build:
     # Evita iniciar um runner macOS sujeito a quotas/faturacao de repositorios privados.
     if: github.event.repository.private == false
-    runs-on: ${{ inputs.runner }}
-    timeout-minutes: 30
+    runs-on: ${{ github.event.inputs.runner || 'macos-26-intel' }}
+    timeout-minutes: 40
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
-      PROBE_VARIANT: ${{ inputs.variant }}
       PROBE_BUILD_NUMBER: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -47,7 +39,7 @@ jobs:
           node-version: '24'
       - name: Validar configuracao e regras de geracao
         run: npm run check
-      - name: Testar protocolo Swift
+      - name: Testar regras locais e protocolo Swift
         run: swift test
       - name: Instalar XcodeGen verificado
         shell: bash
@@ -62,52 +54,74 @@ jobs:
           chmod +x "$TOOL"
           "$TOOL" --version
           echo "XCODEGEN=$TOOL" >> "$GITHUB_ENV"
-      - name: Gerar projeto Xcode
+      - name: Gerar projeto completo iPhone e Watch
         shell: bash
         run: |
           set -euo pipefail
-          node scripts/generate-project.mjs "$PROBE_VARIANT"
-          cd "build/$PROBE_VARIANT"
+          node scripts/generate-project.mjs
+          cd build/full
           "$XCODEGEN" generate --spec project.json
           node --input-type=module -e 'import { readFileSync } from "node:fs"; const scheme = readFileSync("GymProbe.xcodeproj/xcshareddata/xcschemes/GymProbe.xcscheme", "utf8"); if (!/buildForArchiving\s*=\s*"YES"/.test(scheme)) throw new Error("O esquema nao permite arquivo");'
-          plutil -lint Phone-Info.plist
-          if [ -f Watch-Info.plist ]; then plutil -lint Watch-Info.plist; fi
-          if [ -f Watch.entitlements ]; then plutil -lint Watch.entitlements; fi
-      - name: Compilar arquivo para dispositivos sem assinatura
+          plutil -lint Phone-Info.plist Watch-Info.plist Watch.entitlements
+      - name: Compilar arquivo completo para dispositivos sem assinatura
         shell: bash
         run: |
           set -euo pipefail
           xcodebuild -version
-          xcodebuild -project "build/$PROBE_VARIANT/GymProbe.xcodeproj" -scheme GymProbe -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "build/$PROBE_VARIANT/GymProbe.xcarchive" \
-            -resultBundlePath "build/$PROBE_VARIANT/Archive.xcresult" \
+          xcodebuild -project build/full/GymProbe.xcodeproj -scheme GymProbe -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/full/GymProbe.xcarchive \
+            -resultBundlePath build/full/Archive.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' archive \
-            2>&1 | tee "build/$PROBE_VARIANT/xcodebuild.log"
-      - name: Verificar binarios e preparar IPA
+            2>&1 | tee build/full/xcodebuild.log
+      - name: Verificar ambos os binarios e preparar IPA unico
         shell: bash
         run: |
           set -euo pipefail
-          node scripts/verify-archive.mjs "$PROBE_VARIANT" "build/$PROBE_VARIANT/GymProbe.xcarchive"
-          mkdir -p "build/$PROBE_VARIANT/package/Payload"
-          cp -R "build/$PROBE_VARIANT/GymProbe.xcarchive/Products/Applications/GymProbe.app" "build/$PROBE_VARIANT/package/Payload/"
-          cp "build/$PROBE_VARIANT/build-metadata.json" "build/$PROBE_VARIANT/package/"
-          cd "build/$PROBE_VARIANT/package"
-          zip -qry "../GymProbe-$PROBE_VARIANT-unsigned.ipa" Payload build-metadata.json
+          node scripts/verify-archive.mjs build/full/GymProbe.xcarchive
+          mkdir -p build/full/package/Payload
+          cp -R build/full/GymProbe.xcarchive/Products/Applications/GymProbe.app build/full/package/Payload/
+          cp build/full/build-metadata.json build/full/package/
+          cd build/full/package
+          zip -qry ../GymApp-unsigned.ipa Payload build-metadata.json
           cd ..
-          shasum -a 256 "GymProbe-$PROBE_VARIANT-unsigned.ipa" > "GymProbe-$PROBE_VARIANT-unsigned.ipa.sha256"
-      - name: Disponibilizar pacote e evidencia
+          shasum -a 256 GymApp-unsigned.ipa > GymApp-unsigned.ipa.sha256
+      - name: Testar treino e persistencia na interface do iPhone
+        timeout-minutes: 18
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEVICE=$(xcrun simctl list devices available --json | node --input-type=module -e 'let s=""; for await (const c of process.stdin) s+=c; const devices=Object.values(JSON.parse(s).devices).flat().filter(d=>d.name.includes("iPhone") && d.isAvailable); const d=devices.find(d=>d.name==="iPhone 11 Pro") ?? devices[0]; if(!d) throw new Error("Nenhum simulador iPhone disponivel"); console.log(d.udid);')
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcodebuild -project build/full/GymProbe.xcodeproj -scheme GymProbeUITests -configuration Debug \
+            -sdk iphonesimulator -destination "id=$DEVICE" -derivedDataPath build/simulator \
+            -resultBundlePath build/full/UITests.xcresult -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO test \
+            2>&1 | tee build/full/simulator.log
+      - name: Exportar capturas dos testes de interface
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: |
+          if [ -d build/full/UITests.xcresult ]; then
+            xcrun xcresulttool export attachments --path build/full/UITests.xcresult --output-path build/full/screenshots
+          fi
+      - name: Disponibilizar IPA unico e evidencia
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: gymapp-probe-${{ inputs.variant }}-${{ github.run_number }}
+          name: gymapp-completo-${{ github.run_number }}
           retention-days: 7
           if-no-files-found: warn
           path: |
-            build/${{ inputs.variant }}/*-unsigned.ipa
-            build/${{ inputs.variant }}/*.sha256
-            build/${{ inputs.variant }}/build-metadata.json
-            build/${{ inputs.variant }}/xcodebuild.log
-            build/${{ inputs.variant }}/project.json
-            build/${{ inputs.variant }}/GymProbe.xcodeproj/xcshareddata/xcschemes/
-            build/${{ inputs.variant }}/Archive.xcresult
+            build/full/GymApp-unsigned.ipa
+            build/full/*.sha256
+            build/full/build-metadata.json
+            build/full/xcodebuild.log
+            build/full/simulator.log
+            build/full/screenshots/
+            build/full/UITests.xcresult
+            build/full/project.json
+            build/full/GymProbe.xcodeproj/xcshareddata/xcschemes/
+            build/full/Archive.xcresult
             docs/TESTE_DISPOSITIVOS.md
