@@ -7,6 +7,10 @@ const xml = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
 function plistValue(value) {
   if (typeof value === 'boolean') return value ? '<true/>' : '<false/>';
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error('Um valor plist numérico tem de ser finito.');
+    return Number.isInteger(value) ? `<integer>${value}</integer>` : `<real>${value}</real>`;
+  }
   if (Array.isArray(value)) return `<array>${value.map(plistValue).join('')}</array>`;
   if (value && typeof value === 'object') return `<dict>${Object.entries(value)
     .map(([key, item]) => `<key>${xml(key)}</key>${plistValue(item)}`).join('')}</dict>`;
@@ -88,8 +92,8 @@ export function specification(variant, directory, config) {
       GymProbeUITests: { build: { targets: { GymProbe: 'test', GymProbeUITests: 'test' } },
         run: { config: 'Debug', executable: 'GymProbe' },
         test: { config: 'Debug', targets: [{ name: 'GymProbeUITests', parallelizable: false }],
-          language: 'pt', region: 'PT', captureScreenshotsAutomatically: true,
-          deleteScreenshotsWhenEachTestSucceeds: false } }
+          language: 'pt', region: 'PT', captureScreenshotsAutomatically: false,
+          preferredScreenCaptureFormat: 'screenshots' } }
     }
   } };
 }

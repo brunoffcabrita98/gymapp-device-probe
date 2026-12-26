@@ -85,43 +85,88 @@ jobs:
           zip -qry ../GymApp-unsigned.ipa Payload build-metadata.json
           cd ..
           shasum -a 256 GymApp-unsigned.ipa > GymApp-unsigned.ipa.sha256
-      - name: Testar treino e persistencia na interface do iPhone
-        timeout-minutes: 18
-        shell: bash
-        run: |
-          set -euo pipefail
-          DEVICE=$(xcrun simctl list devices available --json | node --input-type=module -e 'let s=""; for await (const c of process.stdin) s+=c; const devices=Object.values(JSON.parse(s).devices).flat().filter(d=>d.name.includes("iPhone") && d.isAvailable); const d=devices.find(d=>d.name==="iPhone 11 Pro") ?? devices[0]; if(!d) throw new Error("Nenhum simulador iPhone disponivel"); console.log(d.udid);')
-          xcrun simctl boot "$DEVICE" || true
-          xcrun simctl bootstatus "$DEVICE" -b
-          xcodebuild -project build/full/GymProbe.xcodeproj -scheme GymProbeUITests -configuration Debug \
-            -sdk iphonesimulator -destination "id=$DEVICE" -derivedDataPath build/simulator \
-            -resultBundlePath build/full/UITests.xcresult -parallel-testing-enabled NO \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO test \
-            2>&1 | tee build/full/simulator.log
-      - name: Exportar capturas dos testes de interface
-        if: always()
-        continue-on-error: true
-        shell: bash
-        run: |
-          if [ -d build/full/UITests.xcresult ]; then
-            xcrun xcresulttool export attachments --path build/full/UITests.xcresult --output-path build/full/screenshots
-          fi
-      - name: Disponibilizar IPA unico e evidencia
-        if: always()
+      - name: Disponibilizar IPA unico antes dos testes de interface
+        timeout-minutes: 3
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: gymapp-completo-${{ github.run_number }}
           retention-days: 7
-          if-no-files-found: warn
+          if-no-files-found: error
+          compression-level: 0
           path: |
             build/full/GymApp-unsigned.ipa
-            build/full/*.sha256
+            build/full/GymApp-unsigned.ipa.sha256
+            build/full/build-metadata.json
+      - name: Preparar e iniciar simulador iPhone
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            date -u
+            xcrun simctl list runtimes
+            DEVICE=$(xcrun simctl list devices available --json | node --input-type=module -e 'let s=""; for await (const c of process.stdin) s+=c; const devices=Object.values(JSON.parse(s).devices).flat().filter(d=>d.name.includes("iPhone") && d.isAvailable); const d=devices.find(d=>d.name==="iPhone 11 Pro") ?? devices[0]; if(!d) throw new Error("Nenhum simulador iPhone disponivel"); console.log(d.udid);')
+            echo "SIMULATOR_ID=$DEVICE" >> "$GITHUB_ENV"
+            echo "Simulador selecionado: $DEVICE"
+            xcrun simctl boot "$DEVICE" || true
+            xcrun simctl bootstatus "$DEVICE" -b
+            date -u
+          } 2>&1 | tee build/full/simulator-boot.log
+      - name: Compilar aplicacao e testes para simulador
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          set -euo pipefail
+          # O destino infere o SDK por target; -sdk global forca indevidamente o Watch para iOS.
+          xcodebuild -project build/full/GymProbe.xcodeproj -scheme GymProbeUITests -configuration Debug \
+            -destination "id=$SIMULATOR_ID" -destination-timeout 60 -derivedDataPath build/simulator \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing \
+            2>&1 | tee build/full/simulator-build.log
+          node scripts/verify-archive.mjs --simulator build/simulator/Build/Products/Debug-iphonesimulator/GymProbe.app \
+            2>&1 | tee build/full/simulator-package.log
+      - name: Executar treino e persistencia na interface do iPhone
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -project build/full/GymProbe.xcodeproj -scheme GymProbeUITests -configuration Debug \
+            -destination "id=$SIMULATOR_ID" -destination-timeout 60 -derivedDataPath build/simulator \
+            -resultBundlePath build/full/UITests.xcresult -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
+            -maximum-test-execution-time-allowance 180 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO test-without-building \
+            2>&1 | tee build/full/simulator-test.log
+      - name: Exportar resumo e capturas dos testes de interface
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          if [ -d build/full/UITests.xcresult ]; then
+            xcrun xcresulttool get test-results summary --path build/full/UITests.xcresult > build/full/ui-test-summary.json || true
+            xcrun xcresulttool export attachments --path build/full/UITests.xcresult --output-path build/full/ui-attachments || true
+            mkdir -p build/full/screenshots
+            if [ -d build/full/ui-attachments ]; then
+              find build/full/ui-attachments -type f -name '*.png' -exec cp '{}' build/full/screenshots/ \;
+            fi
+          fi
+      - name: Disponibilizar evidencia leve sem duplicar o IPA
+        if: always()
+        timeout-minutes: 3
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: gymapp-evidencia-${{ github.run_number }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
             build/full/build-metadata.json
             build/full/xcodebuild.log
-            build/full/simulator.log
+            build/full/simulator-boot.log
+            build/full/simulator-build.log
+            build/full/simulator-package.log
+            build/full/simulator-test.log
+            build/full/ui-test-summary.json
             build/full/screenshots/
-            build/full/UITests.xcresult
             build/full/project.json
             build/full/GymProbe.xcodeproj/xcshareddata/xcschemes/
-            build/full/Archive.xcresult
             docs/TESTE_DISPOSITIVOS.md

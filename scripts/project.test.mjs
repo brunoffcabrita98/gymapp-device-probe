@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { root, specification, plist } from './generate-project.mjs';
+import { validateDeviceFamily, validateSupportedPlatform } from './verify-archive.mjs';
 
 const config = JSON.parse(readFileSync(resolve(root, 'probe.config.json'), 'utf8'));
 const make = () => specification('full', resolve(root, 'build/full'), config);
@@ -67,4 +68,27 @@ test('testes UI estão isolados do esquema de arquivo e executam um percurso no 
   const workflow = readFileSync(resolve(root, '.github/workflows/ios-probe.yml'), 'utf8');
   assert.match(workflow, /-scheme GymProbeUITests/);
   assert.match(workflow, /UITests\.xcresult/);
+  assert.doesNotMatch(workflow, /-sdk\s+iphonesimulator/);
+  assert.match(workflow, /build-for-testing/);
+  assert.match(workflow, /test-without-building/);
+  assert.ok(workflow.indexOf('Disponibilizar IPA unico antes') < workflow.indexOf('Preparar e iniciar simulador'));
+  assert.doesNotMatch(workflow, /^\s+build\/full\/(?:Archive|UITests)\.xcresult\s*$/m);
+});
+
+test('UIDeviceFamily é gerada pelo Xcode e verificada como array de inteiros', () => {
+  const { project, files } = make();
+  assert.equal(project.targets.GymProbe.settings.base.TARGETED_DEVICE_FAMILY, '1');
+  assert.equal(project.targets.GymProbeWatch.settings.base.TARGETED_DEVICE_FAMILY, '4');
+  assert.doesNotMatch(files['Phone-Info.plist'] + files['Watch-Info.plist'], /<key>UIDeviceFamily<\/key>/);
+  assert.doesNotThrow(() => validateDeviceFamily({ UIDeviceFamily: [1] }, 1, 'iPhone'));
+  assert.doesNotThrow(() => validateDeviceFamily({ UIDeviceFamily: [4] }, 4, 'Watch'));
+  for (const invalid of [undefined, '4', 4, ['4'], [1], [4, '1']]) {
+    assert.throws(() => validateDeviceFamily({ UIDeviceFamily: invalid }, 4, 'Watch'));
+  }
+  assert.match(plist({ family: [4], factor: 1.5 }), /<key>family<\/key><array><integer>4<\/integer><\/array>/);
+  assert.match(plist({ factor: 1.5 }), /<real>1.5<\/real>/);
+  assert.throws(() => plist({ invalid: Number.NaN }));
+  assert.doesNotThrow(() => validateSupportedPlatform({ CFBundleSupportedPlatforms: ['WatchSimulator'] }, 'WatchSimulator', 'Watch'));
+  assert.throws(() => validateSupportedPlatform({ CFBundleSupportedPlatforms: ['iPhoneSimulator'] }, 'WatchSimulator', 'Watch'));
+  assert.throws(() => validateSupportedPlatform({}, 'WatchSimulator', 'Watch'));
 });

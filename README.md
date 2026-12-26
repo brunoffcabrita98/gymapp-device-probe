@@ -39,12 +39,12 @@ Ferramentas fixadas: Xcode 26.6, XcodeGen 2.49.1 com checksum e ações GitHub r
 
 A pipeline executa os testes Node e Swift, compila o arquivo Release e verifica os dois executáveis de dispositivo, os identificadores, a relação iPhone/Watch, a igualdade das versões e a declaração HealthKit do target Watch. Depois produz um único IPA e executa um percurso de interface no simulador: iniciar treino livre, adicionar exercício, concluir uma série, reabrir o processo, retomar, guardar e consultar o histórico. Esse teste também recolhe capturas dos ecrãs. Uma falha no teste de interface faz falhar o workflow; o IPA já compilado e os logs continuam a ser disponibilizados para diagnóstico.
 
-O artefacto `gymapp-completo-<execução>` é retido durante sete dias e inclui, em caso de sucesso:
+O artefacto `gymapp-completo-<execução>` é disponibilizado logo após a verificação do arquivo, antes dos testes de interface, e retido durante sete dias. Inclui:
 
 - `GymApp-unsigned.ipa` e checksum SHA-256;
 - `build-metadata.json`, com commit, versão, build e hashes dos executáveis;
-- logs de compilação e guião de teste;
-- `UITests.xcresult` e capturas anexas dos ecrãs, quando a execução do simulador as produzir.
+
+O artefacto separado `gymapp-evidencia-<execução>` contém logs de compilação, boot e execução, resumo dos testes e capturas PNG quando disponíveis. O IPA não é duplicado nesse artefacto. Os bundles completos de resultados e gravações de vídeo não são publicados.
 
 A existência de um ZIP de artefactos não prova sucesso: uma compilação falhada pode disponibilizar apenas logs. O IPA produzido está **sem assinatura** e requer assinatura e instalação pelo utilizador. A verificação da declaração HealthKit não prova que o instalador final tenha provisionado essa capacidade.
 
