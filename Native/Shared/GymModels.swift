@@ -97,8 +97,8 @@ struct FoodEntry: Codable, Identifiable, Equatable {
 }
 
 struct UserProfile: Codable, Equatable {
-    var heightCM: Double = 180
-    var goalWeightKG: Double = 82
+    var heightCM: Double = 0
+    var goalWeightKG: Double = 0
     var calorieGoal: Int = 0
 }
 
@@ -127,8 +127,8 @@ struct GymData: Codable, Equatable {
         func validName(_ text: String) -> Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text.count <= 200 }
         guard unique(plans.map(\.id)), unique(sessions.map(\.id)), unique(measurements.map(\.id)), unique(foods.map(\.id)),
               plans.allSatisfy({ validName($0.name) && unique($0.exerciseIDs) && $0.exerciseIDs.allSatisfy { ExerciseCatalog.find($0) != nil } }),
-              profile.heightCM.isFinite, (50...260).contains(profile.heightCM),
-              profile.goalWeightKG.isFinite, (20...500).contains(profile.goalWeightKG),
+              profile.heightCM.isFinite, profile.heightCM == 0 || (50...260).contains(profile.heightCM),
+              profile.goalWeightKG.isFinite, profile.goalWeightKG == 0 || (20...500).contains(profile.goalWeightKG),
               (0...20000).contains(profile.calorieGoal),
               measurements.allSatisfy({ $0.weight.isFinite && (20...500).contains($0.weight) && ($0.waist == nil || ($0.waist!.isFinite && (20...400).contains($0.waist!))) }),
               foods.allSatisfy({ validName($0.name) && (0...20000).contains($0.calories) }),

@@ -27,8 +27,8 @@ struct ProfileView: View {
                         Label("O TEU OBJETIVO", systemImage: "target").font(.caption.bold()).foregroundStyle(GymStyle.lime)
                         HStack {
                             Metric(value: latest.map { shortNumber($0.weight) } ?? "—", label: "peso atual · kg")
-                            Metric(value: shortNumber(store.data.profile.goalWeightKG), label: "objetivo · kg")
-                            Metric(value: shortNumber(store.data.profile.heightCM), label: "altura · cm")
+                            Metric(value: store.data.profile.goalWeightKG > 0 ? shortNumber(store.data.profile.goalWeightKG) : "Por definir", label: "objetivo · kg")
+                            Metric(value: store.data.profile.heightCM > 0 ? shortNumber(store.data.profile.heightCM) : "Por definir", label: "altura · cm")
                         }
                         NavigationLink { ProfileGoalsView() } label: { Label("Editar objetivos", systemImage: "slider.horizontal.3").font(.subheadline.bold()) }
                     }
@@ -217,9 +217,13 @@ private struct ProfileGoalsView: View {
     @State private var goal = ""
     @State private var calories = ""
     private var valid: Bool {
-        guard let height = decimalInput(height), let goal = decimalInput(goal) else { return false }
+        let emptyHeight = height.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let emptyGoal = goal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let emptyCalories = calories.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return (50...260).contains(height) && (20...500).contains(goal) && (emptyCalories || Int(calories).map { (1...20000).contains($0) } == true)
+        let heightValid = emptyHeight || decimalInput(height).map { (50...260).contains($0) } == true
+        let goalValid = emptyGoal || decimalInput(goal).map { (20...500).contains($0) } == true
+        let caloriesValid = emptyCalories || Int(calories).map { (1...20000).contains($0) } == true
+        return heightValid && goalValid && caloriesValid
     }
     var body: some View {
         Form {
@@ -228,9 +232,11 @@ private struct ProfileGoalsView: View {
                 labeledInput("Peso pretendido · kg", text: $goal, decimal: true)
                 labeledInput("Meta diária · kcal (opcional)", text: $calories, decimal: false)
             }
-            Section { Text("Estes valores são definidos por ti. Deixa a meta calórica vazia para a manter por definir. A aplicação não calcula uma prescrição alimentar nem estima composição corporal a partir do peso.").font(.caption).foregroundStyle(.secondary) }
+            Section { Text("Estes valores são definidos por ti. Cada campo pode ficar vazio para o manter por definir. A aplicação não calcula uma prescrição alimentar nem estima composição corporal a partir do peso.").font(.caption).foregroundStyle(.secondary) }
             Button("Guardar objetivos") {
-                guard let height = decimalInput(height), let goal = decimalInput(goal) else { return }
+                guard valid else { return }
+                let height = decimalInput(height) ?? 0
+                let goal = decimalInput(goal) ?? 0
                 let calories = Int(calories) ?? 0
                 let profile = UserProfile(heightCM: height, goalWeightKG: goal, calorieGoal: calories)
                 store.mutate { $0.profile = profile }
@@ -238,8 +244,8 @@ private struct ProfileGoalsView: View {
             }.disabled(!valid)
         }.navigationTitle("Objetivos").navigationBarTitleDisplayMode(.inline)
             .onAppear {
-                height = shortNumber(store.data.profile.heightCM)
-                goal = shortNumber(store.data.profile.goalWeightKG)
+                height = store.data.profile.heightCM > 0 ? shortNumber(store.data.profile.heightCM) : ""
+                goal = store.data.profile.goalWeightKG > 0 ? shortNumber(store.data.profile.goalWeightKG) : ""
                 calories = store.data.profile.calorieGoal > 0 ? String(store.data.profile.calorieGoal) : ""
             }
     }

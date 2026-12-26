@@ -6,7 +6,7 @@ final class GymTests: XCTestCase {
     func testPlanAndActiveWorkoutSurviveJSONRoundTrip() throws {
         var data = GymData.initial
         data.activeWorkout = WorkoutSession(name: "Superior", exercises: [SessionExercise(exerciseID: "bench-press", sets: [SetEntry(weight: 45, reps: 8, completed: true)], note: "Banco 2")])
-        data.measurements = [BodyMeasurement(weight: 68, waist: 80)]
+        data.measurements = [BodyMeasurement(weight: 72, waist: 80)]
         data.foods = [FoodEntry(name: "Almoço", calories: 650)]
         data.exerciseNotes["bench-press"] = "Apoio firme"
         let restored = try JSONDecoder().decode(GymData.self, from: JSONEncoder().encode(data)).validated()
@@ -79,8 +79,24 @@ final class GymTests: XCTestCase {
         XCTAssertTrue(state.foods.isEmpty)
         XCTAssertNil(state.activeWorkout)
         XCTAssertEqual(state.profile.calorieGoal, 0)
+        XCTAssertEqual(state.profile.heightCM, 0)
+        XCTAssertEqual(state.profile.goalWeightKG, 0)
         XCTAssertNoThrow(try state.validated())
         XCTAssertEqual(Set(ExerciseCatalog.all.map(\.id)).count, ExerciseCatalog.all.count)
         XCTAssertGreaterThanOrEqual(ExerciseCatalog.all.count, 20)
+    }
+
+    func testProfileFieldsCanBeConfiguredIndependently() {
+        var state = GymData.initial
+        state.profile.heightCM = 175
+        XCTAssertNoThrow(try state.validated())
+        state.profile.heightCM = 0
+        state.profile.goalWeightKG = 75
+        XCTAssertNoThrow(try state.validated())
+        state.profile.goalWeightKG = 0
+        state.profile.calorieGoal = 2200
+        XCTAssertNoThrow(try state.validated())
+        state.profile.heightCM = 1
+        XCTAssertThrowsError(try state.validated())
     }
 }
