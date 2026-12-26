@@ -15,7 +15,7 @@ on:
       runner:
         description: Runner macOS standard (Intel como alternativa de capacidade)
         required: true
-        default: macos-26
+        default: macos-26-intel
         type: choice
         options:
           - macos-26
