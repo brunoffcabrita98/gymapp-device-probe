@@ -1,0 +1,102 @@
+name: Build minimo iPhone e Watch
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: Variante da prova
+        required: true
+        default: iphone
+        type: choice
+        options:
+          - iphone
+          - watch
+          - health
+
+permissions:
+  contents: read
+
+concurrency:
+  group: device-probe-${{ github.ref }}-${{ inputs.variant }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Evita iniciar um runner macOS sujeito a quotas/faturacao de repositorios privados.
+    if: github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      PROBE_VARIANT: ${{ inputs.variant }}
+      PROBE_BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Validar configuracao e regras de geracao
+        run: npm run check
+      - name: Testar protocolo Swift
+        run: swift test
+      - name: Instalar XcodeGen verificado
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .tools/xcodegen
+          curl --fail --location --retry 2 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o .tools/xcodegen.zip
+          echo '85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  .tools/xcodegen.zip' | shasum -a 256 -c -
+          unzip -q .tools/xcodegen.zip -d .tools/xcodegen
+          TOOL=$(find "$GITHUB_WORKSPACE/.tools/xcodegen" -type f -name xcodegen | head -n 1)
+          test -n "$TOOL"
+          chmod +x "$TOOL"
+          "$TOOL" --version
+          echo "XCODEGEN=$TOOL" >> "$GITHUB_ENV"
+      - name: Gerar projeto Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/generate-project.mjs "$PROBE_VARIANT"
+          cd "build/$PROBE_VARIANT"
+          "$XCODEGEN" generate --spec project.json
+          plutil -lint Phone-Info.plist
+          if [ -f Watch-Info.plist ]; then plutil -lint Watch-Info.plist; fi
+          if [ -f Watch.entitlements ]; then plutil -lint Watch.entitlements; fi
+      - name: Compilar arquivo para dispositivos sem assinatura
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -project "build/$PROBE_VARIANT/GymProbe.xcodeproj" -scheme GymProbe -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "build/$PROBE_VARIANT/GymProbe.xcarchive" \
+            -resultBundlePath "build/$PROBE_VARIANT/Archive.xcresult" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' archive \
+            2>&1 | tee "build/$PROBE_VARIANT/xcodebuild.log"
+      - name: Verificar binarios e preparar IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/verify-archive.mjs "$PROBE_VARIANT" "build/$PROBE_VARIANT/GymProbe.xcarchive"
+          mkdir -p "build/$PROBE_VARIANT/package/Payload"
+          cp -R "build/$PROBE_VARIANT/GymProbe.xcarchive/Products/Applications/GymProbe.app" "build/$PROBE_VARIANT/package/Payload/"
+          cp "build/$PROBE_VARIANT/build-metadata.json" "build/$PROBE_VARIANT/package/"
+          cd "build/$PROBE_VARIANT/package"
+          zip -qry "../GymProbe-$PROBE_VARIANT-unsigned.ipa" Payload build-metadata.json
+          cd ..
+          shasum -a 256 "GymProbe-$PROBE_VARIANT-unsigned.ipa" > "GymProbe-$PROBE_VARIANT-unsigned.ipa.sha256"
+      - name: Disponibilizar pacote e evidencia
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: gymapp-probe-${{ inputs.variant }}-${{ github.run_number }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            build/${{ inputs.variant }}/*-unsigned.ipa
+            build/${{ inputs.variant }}/*.sha256
+            build/${{ inputs.variant }}/build-metadata.json
+            build/${{ inputs.variant }}/xcodebuild.log
+            build/${{ inputs.variant }}/Archive.xcresult
+            docs/TESTE_DISPOSITIVOS.md

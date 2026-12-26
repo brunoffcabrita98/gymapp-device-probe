@@ -1,0 +1,12 @@
+{
+  "name": "gymapp-device-probe",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "generate": "node scripts/generate-project.mjs",
+    "test": "node --test scripts/project.test.mjs",
+    "check": "node --check scripts/generate-project.mjs && node --check scripts/verify-archive.mjs && node --test scripts/project.test.mjs"
+  }
+}
