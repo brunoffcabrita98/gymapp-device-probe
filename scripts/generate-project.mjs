@@ -74,7 +74,7 @@ export function specification(variant, directory, config) {
       CODE_SIGN_STYLE: 'Automatic', GENERATE_INFOPLIST_FILE: 'NO', ENABLE_USER_SCRIPT_SANDBOXING: 'YES',
       MARKETING_VERSION: config.version, CURRENT_PROJECT_VERSION: config.buildNumber,
       LD_RUNPATH_SEARCH_PATHS: ['$(inherited)', '@executable_path/Frameworks'] } },
-    targets, schemes: { GymProbe: { build: { targets: { GymProbe: ['all'] } },
+    targets, schemes: { GymProbe: { build: { targets: { GymProbe: 'all' } },
       run: { config: 'Debug' }, archive: { config: 'Release' } } }
   } };
 }

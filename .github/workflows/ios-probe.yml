@@ -69,6 +69,7 @@ jobs:
           node scripts/generate-project.mjs "$PROBE_VARIANT"
           cd "build/$PROBE_VARIANT"
           "$XCODEGEN" generate --spec project.json
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; const scheme = readFileSync("GymProbe.xcodeproj/xcshareddata/xcschemes/GymProbe.xcscheme", "utf8"); if (!/buildForArchiving\s*=\s*"YES"/.test(scheme)) throw new Error("O esquema nao permite arquivo");'
           plutil -lint Phone-Info.plist
           if [ -f Watch-Info.plist ]; then plutil -lint Watch-Info.plist; fi
           if [ -f Watch.entitlements ]; then plutil -lint Watch.entitlements; fi
@@ -106,5 +107,7 @@ jobs:
             build/${{ inputs.variant }}/*.sha256
             build/${{ inputs.variant }}/build-metadata.json
             build/${{ inputs.variant }}/xcodebuild.log
+            build/${{ inputs.variant }}/project.json
+            build/${{ inputs.variant }}/GymProbe.xcodeproj/xcshareddata/xcschemes/
             build/${{ inputs.variant }}/Archive.xcresult
             docs/TESTE_DISPOSITIVOS.md
