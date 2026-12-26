@@ -51,7 +51,10 @@ final class WorkoutController: NSObject, ObservableObject, HKWorkoutSessionDeleg
         do {
             let current = try HKWorkoutSession(healthStore: health, configuration: configuration)
             let collector = current.associatedWorkoutBuilder()
-            collector.dataSource = HKLiveWorkoutDataSource(healthStore: health, workoutConfiguration: configuration)
+            let source = HKLiveWorkoutDataSource(healthStore: health, workoutConfiguration: configuration)
+            for type in source.typesToCollect where type != heartType { source.disableCollection(for: type) }
+            source.enableCollection(for: heartType, predicate: nil)
+            collector.dataSource = source
             current.delegate = self
             collector.delegate = self
             session = current
