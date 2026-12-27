@@ -19,45 +19,43 @@ struct ProfileView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("O teu progresso,\nà tua medida.").font(.system(size: 32, weight: .bold, design: .rounded))
-                        Text("Medições, alimentação e objetivos num só lugar.").font(.subheadline).foregroundStyle(.secondary)
-                    }
+                    Text("O teu progresso, à tua medida.")
+                        .font(.system(size: 27, weight: .bold, design: .rounded))
+                    NavigationLink { MeasurementsView() } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: "scalemass.fill").font(.title2).foregroundStyle(GymStyle.lime).frame(width: 34)
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Medições").font(.headline)
+                                Text("Registar peso e cintura").font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 4)
+                            Image(systemName: "chevron.right").foregroundStyle(GymStyle.lime)
+                        }.padding(18).frame(maxWidth: .infinity, minHeight: 82, alignment: .leading)
+                            .background(GymStyle.card, in: RoundedRectangle(cornerRadius: 18)).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("profile-measurements")
+                    NavigationLink { CaloriesView() } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: "fork.knife").font(.title2).foregroundStyle(GymStyle.lime).frame(width: 34)
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Calorias e alimentação").font(.headline)
+                                Text("\(todayCalories) kcal registadas hoje").font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 4)
+                            Image(systemName: "chevron.right").foregroundStyle(GymStyle.lime)
+                        }.padding(18).frame(maxWidth: .infinity, minHeight: 82, alignment: .leading)
+                            .background(GymStyle.card, in: RoundedRectangle(cornerRadius: 18)).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("profile-food")
                     GymCard {
-                        Label("O TEU OBJETIVO", systemImage: "target").font(.caption.bold()).foregroundStyle(GymStyle.lime)
+                        Label("OS TEUS OBJETIVOS", systemImage: "target").font(.caption.bold()).foregroundStyle(GymStyle.lime)
                         HStack {
                             Metric(value: latest.map { shortNumber($0.weight) } ?? "—", label: "peso atual · kg")
-                            Metric(value: store.data.profile.goalWeightKG > 0 ? shortNumber(store.data.profile.goalWeightKG) : "Por definir", label: "objetivo · kg")
-                            Metric(value: store.data.profile.heightCM > 0 ? shortNumber(store.data.profile.heightCM) : "Por definir", label: "altura · cm")
+                            Metric(value: store.data.profile.goalWeightKG > 0 ? shortNumber(store.data.profile.goalWeightKG) : "—", label: "objetivo · kg")
+                            Metric(value: store.data.profile.heightCM > 0 ? shortNumber(store.data.profile.heightCM) : "—", label: "altura · cm")
                         }
+                        Text(store.data.profile.calorieGoal > 0 ? "Meta calórica: \(store.data.profile.calorieGoal) kcal/dia" : "Podes configurar os objetivos quando quiseres.")
+                            .font(.caption).foregroundStyle(.secondary)
                         NavigationLink { ProfileGoalsView() } label: { Label("Editar objetivos", systemImage: "slider.horizontal.3").font(.subheadline.bold()) }
                     }
-                    NavigationLink { MeasurementsView() } label: {
-                        GymCard {
-                            HStack {
-                                Image(systemName: "scalemass.fill").font(.title2).foregroundStyle(GymStyle.lime)
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text("Medições").font(.headline)
-                                    Text(latest.map { "Último registo: \($0.date.formatted(date: .abbreviated, time: .omitted))" } ?? "Regista o primeiro peso e a cintura").font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer(); Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                            }
-                        }
-                    }.buttonStyle(.plain)
-                    NavigationLink { CaloriesView() } label: {
-                        GymCard {
-                            Label("ALIMENTAÇÃO", systemImage: "fork.knife").font(.caption.bold()).foregroundStyle(GymStyle.lime)
-                            HStack {
-                                Metric(value: "\(todayCalories)", label: "kcal hoje")
-                                Metric(value: store.data.profile.calorieGoal > 0 ? "\(store.data.profile.calorieGoal)" : "Por definir", label: "meta diária · kcal")
-                                Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                            }
-                            if store.data.profile.calorieGoal > 0 {
-                                ProgressView(value: min(Double(todayCalories) / Double(store.data.profile.calorieGoal), 1)).tint(GymStyle.lime)
-                            }
-                            Text(store.data.profile.calorieGoal > 0 ? "Registo manual. A meta é definida por ti." : "Podes definir uma meta em Editar objetivos.").font(.caption).foregroundStyle(.secondary)
-                        }
-                    }.buttonStyle(.plain)
                     GymCard {
                         Label("DISPOSITIVOS", systemImage: "applewatch").font(.caption.bold()).foregroundStyle(GymStyle.lime)
                         NavigationLink { ConnectionView(link: link) } label: {
@@ -151,17 +149,17 @@ private struct MeasurementsView: View {
                         Text("Variação de peso: \(last.weight - first.weight > 0 ? "+" : "")\(shortNumber(last.weight - first.weight)) kg desde \(first.date.formatted(date: .abbreviated, time: .omitted)).").font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                Button { adding = true } label: { Label("Adicionar medição", systemImage: "plus").font(.headline).frame(maxWidth: .infinity).padding(10) }.buttonStyle(.borderedProminent).foregroundStyle(.black)
+                Button { adding = true } label: { Label("Adicionar medição", systemImage: "plus").font(.headline).frame(maxWidth: .infinity).padding(10) }.buttonStyle(.borderedProminent).foregroundStyle(.black).accessibilityIdentifier("measurement-add")
                 if entries.isEmpty { Text("Ainda não tens medições. Regista o peso para começares a acompanhar a evolução.").foregroundStyle(.secondary).padding(.vertical) }
                 ForEach(entries) { entry in
                     GymCard {
                         HStack {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(entry.date.formatted(date: .abbreviated, time: .omitted)).font(.headline)
-                                Text("\(shortNumber(entry.weight)) kg" + (entry.waist.map { " · cintura \(shortNumber($0)) cm" } ?? "")).font(.subheadline).foregroundStyle(.secondary)
+                                Text("\(shortNumber(entry.weight)) kg" + (entry.waist.map { " · cintura \(shortNumber($0)) cm" } ?? "")).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("measurement-value")
                             }
                             Spacer()
-                            Button(role: .destructive) { deleting = entry } label: { Image(systemName: "trash").padding(8) }.accessibilityLabel("Eliminar medição de \(entry.date.formatted(date: .abbreviated, time: .omitted))")
+                            Button(role: .destructive) { deleting = entry } label: { Image(systemName: "trash").padding(8) }.accessibilityLabel("Eliminar medição de \(entry.date.formatted(date: .abbreviated, time: .omitted))").accessibilityIdentifier("measurement-delete")
                         }
                     }
                 }
@@ -169,7 +167,7 @@ private struct MeasurementsView: View {
         }.background(GymStyle.background).navigationTitle("Medições").navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $adding) { MeasurementForm().environmentObject(store) }
             .confirmationDialog("Eliminar esta medição?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-                Button("Eliminar medição", role: .destructive) { if let id = deleting?.id { store.mutate { $0.measurements.removeAll { $0.id == id } } }; deleting = nil }
+                Button("Eliminar medição", role: .destructive) { if let id = deleting?.id { store.mutate { $0.measurements.removeAll { $0.id == id } } }; deleting = nil }.accessibilityIdentifier("measurement-delete-confirm")
                 Button("Cancelar", role: .cancel) { deleting = nil }
             }
     }
@@ -190,8 +188,8 @@ private struct MeasurementForm: View {
             Form {
                 DatePicker("Data", selection: $date, in: ...Date(), displayedComponents: .date)
                 Section("Valores") {
-                    TextField("Peso (kg)", text: $weight).keyboardType(.decimalPad)
-                    TextField("Cintura (cm, opcional)", text: $waist).keyboardType(.decimalPad)
+                    TextField("Peso (kg)", text: $weight).keyboardType(.decimalPad).accessibilityIdentifier("measurement-weight")
+                    TextField("Cintura (cm, opcional)", text: $waist).keyboardType(.decimalPad).accessibilityIdentifier("measurement-waist")
                 }
                 Section { Text("Regista os valores medidos por ti. A evolução da cintura é apresentada em centímetros.").font(.caption).foregroundStyle(.secondary) }
             }.navigationTitle("Nova medição").navigationBarTitleDisplayMode(.inline)
@@ -203,7 +201,7 @@ private struct MeasurementForm: View {
                             let id = UUID()
                             store.mutate { $0.measurements.append(BodyMeasurement(id: id, date: date, weight: value, waist: decimalInput(waist))) }
                             if store.data.measurements.contains(where: { $0.id == id }) { dismiss() }
-                        }.disabled(!valid)
+                        }.disabled(!valid).accessibilityIdentifier("measurement-save")
                     }
                 }
         }.tint(GymStyle.lime).preferredColorScheme(.dark)
@@ -267,7 +265,7 @@ private struct CaloriesView: View {
                 DatePicker("Dia", selection: $date, displayedComponents: .date).datePickerStyle(.compact)
                 GymCard {
                     Label("CALORIAS DO DIA", systemImage: "fork.knife").font(.caption.bold()).foregroundStyle(GymStyle.lime)
-                    HStack { Metric(value: "\(total)", label: "kcal registadas"); Metric(value: store.data.profile.calorieGoal > 0 ? "\(store.data.profile.calorieGoal)" : "Por definir", label: "meta · kcal") }
+                    HStack { Metric(value: "\(total)", label: "kcal registadas", identifier: "food-total"); Metric(value: store.data.profile.calorieGoal > 0 ? "\(store.data.profile.calorieGoal)" : "Por definir", label: "meta · kcal") }
                     if store.data.profile.calorieGoal > 0 {
                         ProgressView(value: min(Double(total) / Double(store.data.profile.calorieGoal), 1)).tint(GymStyle.lime)
                         Text(total > store.data.profile.calorieGoal ? "\(total - store.data.profile.calorieGoal) kcal acima da meta definida." : "\(store.data.profile.calorieGoal - total) kcal até à meta definida.").font(.caption).foregroundStyle(.secondary)
@@ -276,14 +274,14 @@ private struct CaloriesView: View {
                     }
                     NavigationLink(store.data.profile.calorieGoal > 0 ? "Alterar meta" : "Editar objetivos") { ProfileGoalsView() }.font(.subheadline.bold())
                 }
-                Button { adding = true } label: { Label("Registar alimento ou refeição", systemImage: "plus").font(.headline).frame(maxWidth: .infinity).padding(10) }.buttonStyle(.borderedProminent).foregroundStyle(.black)
+                Button { adding = true } label: { Label("Registar alimento ou refeição", systemImage: "plus").font(.headline).frame(maxWidth: .infinity).padding(10) }.buttonStyle(.borderedProminent).foregroundStyle(.black).accessibilityIdentifier("food-add")
                 if entries.isEmpty { Text("Ainda não existem alimentos registados neste dia.").foregroundStyle(.secondary).padding(.vertical) }
                 ForEach(entries) { entry in
                     GymCard {
                         HStack {
                             VStack(alignment: .leading, spacing: 6) { Text(entry.name).font(.headline); Text("\(entry.calories) kcal").font(.subheadline).foregroundStyle(.secondary) }
                             Spacer()
-                            Button(role: .destructive) { deleting = entry } label: { Image(systemName: "trash").padding(8) }.accessibilityLabel("Eliminar \(entry.name)")
+                            Button(role: .destructive) { deleting = entry } label: { Image(systemName: "trash").padding(8) }.accessibilityLabel("Eliminar \(entry.name)").accessibilityIdentifier("food-delete-\(entry.name)")
                         }
                     }
                 }
@@ -292,7 +290,7 @@ private struct CaloriesView: View {
         }.background(GymStyle.background).navigationTitle("Alimentação").navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $adding) { FoodForm(date: date).environmentObject(store) }
             .confirmationDialog("Eliminar este registo alimentar?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-                Button("Eliminar registo", role: .destructive) { if let id = deleting?.id { store.mutate { $0.foods.removeAll { $0.id == id } } }; deleting = nil }
+                Button("Eliminar registo", role: .destructive) { if let id = deleting?.id { store.mutate { $0.foods.removeAll { $0.id == id } } }; deleting = nil }.accessibilityIdentifier("food-delete-confirm")
                 Button("Cancelar", role: .cancel) { deleting = nil }
             }
     }
@@ -309,8 +307,8 @@ private struct FoodForm: View {
         NavigationStack {
             Form {
                 DatePicker("Dia", selection: $date, displayedComponents: .date)
-                TextField("Alimento ou refeição", text: $name)
-                TextField("Calorias (kcal)", text: $calories).keyboardType(.numberPad)
+                TextField("Alimento ou refeição", text: $name).accessibilityIdentifier("food-name")
+                TextField("Calorias (kcal)", text: $calories).keyboardType(.numberPad).accessibilityIdentifier("food-calories")
                 Text("Introduz as calorias da porção consumida, por exemplo as indicadas no rótulo.").font(.caption).foregroundStyle(.secondary)
             }.navigationTitle("Novo registo").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -321,7 +319,7 @@ private struct FoodForm: View {
                             let id = UUID()
                             store.mutate { $0.foods.append(FoodEntry(id: id, date: date, name: name.trimmingCharacters(in: .whitespacesAndNewlines), calories: value)) }
                             if store.data.foods.contains(where: { $0.id == id }) { dismiss() }
-                        }.disabled(!valid)
+                        }.disabled(!valid).accessibilityIdentifier("food-save")
                     }
                 }
         }.tint(GymStyle.lime).preferredColorScheme(.dark)

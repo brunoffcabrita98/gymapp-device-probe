@@ -34,8 +34,9 @@ struct GymCard<Content: View>: View {
 struct Metric: View {
     var value: String
     var label: String
+    var identifier: String = ""
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) { Text(value).font(.title2.bold().monospacedDigit()); Text(label).font(.caption).foregroundStyle(.secondary) }.frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 5) { Text(value).font(.title2.bold().monospacedDigit()).accessibilityIdentifier(identifier); Text(label).font(.caption).foregroundStyle(.secondary) }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 struct ExerciseBadge: View {
@@ -86,7 +87,7 @@ struct TrainingHome: View {
                     } else {
                         Button { store.startEmpty(); workoutOpen = store.data.activeWorkout != nil } label: { Label("Começar treino livre", systemImage: "play.fill").font(.headline).frame(maxWidth: .infinity).padding(19) }.buttonStyle(.borderedProminent).foregroundStyle(.black).clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityIdentifier("start-free-workout")
                     }
-                    HStack { Text("Os teus planos").font(.title2.bold()); Spacer(); Button { editor = true } label: { Image(systemName: "plus.circle.fill").font(.title2) }.accessibilityLabel("Criar plano") }
+                    HStack { Text("Os teus planos").font(.title2.bold()); Spacer(); Button { editor = true } label: { Image(systemName: "plus.circle.fill").font(.title2) }.accessibilityLabel("Criar plano").accessibilityIdentifier("create-plan") }
                     ForEach(store.data.plans) { plan in
                         NavigationLink { PlanDetail(planID: plan.id, workoutOpen: $workoutOpen) } label: {
                             GymCard {
@@ -95,7 +96,7 @@ struct TrainingHome: View {
                                 Text("\(plan.exerciseIDs.count) exercícios · \(muscles(plan.exerciseIDs))").font(.caption).foregroundStyle(.secondary)
                                 if !plan.note.isEmpty { Text(plan.note).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
                             }
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(.plain).accessibilityIdentifier("plan-row-\(plan.name)")
                     }
                     if store.data.plans.isEmpty { Text("Cria o teu primeiro plano ou começa um treino livre.").foregroundStyle(.secondary) }
                     Text("Os teus dados ficam neste iPhone. Podes exportar uma cópia no Perfil.").font(.caption).foregroundStyle(.secondary)
@@ -119,12 +120,12 @@ struct PlanDetail: View {
                 List {
                     Section {
                         Text(plan.note.isEmpty ? "O teu plano, ao teu ritmo." : plan.note).foregroundStyle(.secondary)
-                        Button { store.start(plan: plan); workoutOpen = store.data.activeWorkout != nil } label: { Label(store.data.activeWorkout == nil ? "Iniciar treino" : "Retomar treino em curso", systemImage: "play.fill") }
+                        Button { store.start(plan: plan); workoutOpen = store.data.activeWorkout != nil } label: { Label(store.data.activeWorkout == nil ? "Iniciar treino" : "Retomar treino em curso", systemImage: "play.fill") }.accessibilityIdentifier("plan-start")
                     }
                     Section("Exercícios · \(plan.exerciseIDs.count)") {
                         ForEach(plan.exerciseIDs, id: \.self) { id in if let exercise = ExerciseCatalog.find(id) { NavigationLink { ExerciseDetail(exercise: exercise) } label: { ExerciseRow(exercise: exercise) } } }
                     }
-                }.navigationTitle(plan.name).toolbar { Button("Editar") { edit = true } }
+                }.navigationTitle(plan.name).toolbar { Button("Editar") { edit = true }.accessibilityIdentifier("plan-edit") }
                     .sheet(isPresented: $edit) { PlanEditor(existing: plan).environmentObject(store) }
             } else { Text("Este plano foi removido.") }
         }
@@ -141,16 +142,16 @@ struct PlanEditor: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Plano") { TextField("Nome do plano", text: $name); TextField("Notas / objetivo", text: $note, axis: .vertical) }
+                Section("Plano") { TextField("Nome do plano", text: $name).accessibilityIdentifier("plan-name"); TextField("Notas / objetivo", text: $note, axis: .vertical) }
                 Section("Exercícios · arrasta para ordenar") {
                     ForEach(ids, id: \.self) { id in if let exercise = ExerciseCatalog.find(id) { ExerciseRow(exercise: exercise) } }.onDelete { ids.remove(atOffsets: $0) }.onMove { ids.move(fromOffsets: $0, toOffset: $1) }
-                    Button { picker = true } label: { Label("Adicionar exercício", systemImage: "plus") }
+                    Button { picker = true } label: { Label("Adicionar exercício", systemImage: "plus") }.accessibilityIdentifier("plan-add-exercise")
                 }
-                if let existing { Section { Button("Eliminar plano", role: .destructive) { store.mutate { $0.plans.removeAll { $0.id == existing.id } }; dismiss() } } }
+                if let existing { Section { Button("Eliminar plano", role: .destructive) { store.mutate { $0.plans.removeAll { $0.id == existing.id } }; dismiss() }.accessibilityIdentifier("plan-delete") } }
             }.navigationTitle(existing == nil ? "Novo plano" : "Editar plano").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) { Button("Guardar") { save() }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || ids.isEmpty) }
+                    ToolbarItem(placement: .confirmationAction) { Button("Guardar") { save() }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || ids.isEmpty).accessibilityIdentifier("plan-save") }
                     ToolbarItem(placement: .bottomBar) { EditButton() }
                 }
                 .onAppear { if let existing, name.isEmpty { name = existing.name; note = existing.note; ids = existing.exerciseIDs } }
@@ -302,18 +303,78 @@ struct SessionExerciseCard: View {
             }
             HStack { Text("SÉRIE").frame(width: 42, alignment: .leading); Text("KG").frame(maxWidth: .infinity); Text("REPS").frame(maxWidth: .infinity); Image(systemName: "checkmark").frame(width: 40) }.font(.caption2.bold()).foregroundStyle(.secondary)
             ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
-                HStack(spacing: 8) {
-                    Menu { Button("Remover série", role: .destructive) { store.deleteSet(exerciseID: exercise.id, setID: set.id) } } label: { Text("\(index + 1)").font(.headline).frame(width: 40, height: 42).foregroundStyle(.secondary) }
-                    TextField("0", value: Binding(get: { set.weight }, set: { value in update(set) { $0.weight = value; $0.completed = false } }), format: .number).keyboardType(.decimalPad).multilineTextAlignment(.center).padding(10).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
-                    TextField("0", value: Binding(get: { set.reps }, set: { value in update(set) { $0.reps = value; $0.completed = false } }), format: .number).keyboardType(.numberPad).multilineTextAlignment(.center).padding(10).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
-                    Button { update(set) { $0.completed.toggle() }; if !set.completed { onCompleted() } } label: { Image(systemName: set.completed ? "checkmark.circle.fill" : "circle").font(.title).foregroundStyle(set.completed ? GymStyle.lime : .gray).frame(width: 40) }.disabled(!editable || set.reps < 1 || set.weight < 0).accessibilityLabel(set.completed ? "Série concluída" : "Concluir série").accessibilityIdentifier("complete-set-\(index)")
-                }.disabled(!editable)
+                EditableSetRow(exerciseID: exercise.id, catalogID: exercise.exerciseID, index: index, set: set, editable: editable, onCompleted: onCompleted)
             }
             Button { store.addSet(to: exercise.id) } label: { Label("Adicionar série", systemImage: "plus").font(.subheadline.bold()).frame(maxWidth: .infinity) }.disabled(!editable)
             TextField("Nota para este exercício", text: Binding(get: { exercise.note }, set: { value in store.mutate { data in guard let index = data.activeWorkout?.exercises.firstIndex(where: { $0.id == exercise.id }) else { return }; data.activeWorkout?.exercises[index].note = value } }), axis: .vertical).font(.caption).foregroundStyle(.secondary)
         }
     }
-    private func update(_ set: SetEntry, operation: (inout SetEntry) -> Void) { var changed = set; operation(&changed); store.updateSet(exerciseID: exercise.id, set: changed) }
+}
+
+private struct EditableSetRow: View {
+    @EnvironmentObject private var store: GymStore
+    let exerciseID: UUID
+    let catalogID: String
+    let index: Int
+    let set: SetEntry
+    let editable: Bool
+    let onCompleted: () -> Void
+    @State private var input: EditableSetInput
+    @FocusState private var focus: Field?
+    private enum Field { case weight, reps }
+
+    init(exerciseID: UUID, catalogID: String, index: Int, set: SetEntry, editable: Bool, onCompleted: @escaping () -> Void) {
+        self.exerciseID = exerciseID
+        self.catalogID = catalogID
+        self.index = index
+        self.set = set
+        self.editable = editable
+        self.onCompleted = onCompleted
+        _input = State(initialValue: EditableSetInput(weight: set.weight, reps: set.reps))
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Menu { Button("Remover série", role: .destructive) { store.deleteSet(exerciseID: exerciseID, setID: set.id) } } label: { Text("\(index + 1)").font(.headline).frame(width: 40, height: 42).foregroundStyle(.secondary) }
+            TextField("0", text: Binding(get: { input.weightText }, set: { input.weightText = $0; persistEdit() }))
+                .keyboardType(.decimalPad).focused($focus, equals: .weight)
+                .multilineTextAlignment(.center).padding(10).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityIdentifier("set-weight-\(catalogID)-\(index)")
+            TextField("0", text: Binding(get: { input.repsText }, set: { input.repsText = $0; persistEdit() }))
+                .keyboardType(.numberPad).focused($focus, equals: .reps)
+                .multilineTextAlignment(.center).padding(10).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityIdentifier("set-reps-\(catalogID)-\(index)")
+            Button(action: toggleCompletion) {
+                Image(systemName: set.completed ? "checkmark.circle.fill" : "circle").font(.title).foregroundStyle(set.completed ? GymStyle.lime : .gray).frame(width: 40)
+            }.disabled(!editable || !input.canComplete)
+                .accessibilityLabel(set.completed ? "Série concluída" : "Concluir série")
+                .accessibilityIdentifier("complete-set-\(index)")
+        }.disabled(!editable)
+            .onChange(of: set.weight) { value in
+                if focus != .weight && input.weight != value { input.weightText = EditableSetInput(weight: value, reps: set.reps).weightText }
+            }
+            .onChange(of: set.reps) { value in
+                if focus != .reps && input.reps != value { input.repsText = String(value) }
+            }
+    }
+
+    private var currentSet: SetEntry? {
+        store.data.activeWorkout?.exercises.first { $0.id == exerciseID }?.sets.first { $0.id == set.id }
+    }
+
+    private func persistEdit() {
+        guard let current = currentSet else { return }
+        let changed = input.applyingEdit(to: current)
+        if changed != current { store.updateSet(exerciseID: exerciseID, set: changed) }
+    }
+
+    private func toggleCompletion() {
+        guard editable, input.canComplete, let current = currentSet else { return }
+        var changed = input.applyingEdit(to: current)
+        changed.completed = !current.completed
+        store.updateSet(exerciseID: exerciseID, set: changed)
+        if changed.completed && store.error == nil { onCompleted() }
+    }
 }
 func shortNumber(_ number: Double) -> String { number.formatted(.number.precision(.fractionLength(0...1))) }
 func durationText(_ seconds: TimeInterval) -> String { let value = max(0, Int(seconds)); return String(format: "%02d:%02d:%02d", value / 3600, value / 60 % 60, value % 60) }

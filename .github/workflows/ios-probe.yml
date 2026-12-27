@@ -26,7 +26,7 @@ jobs:
     # Evita iniciar um runner macOS sujeito a quotas/faturacao de repositorios privados.
     if: github.event.repository.private == false
     runs-on: ${{ github.event.inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 40
+    timeout-minutes: 50
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       PROBE_BUILD_NUMBER: ${{ github.run_number }}
@@ -37,8 +37,31 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
+      - name: Obter o fork completo fixado
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: DuarteSantos8/openGym
+          ref: 1160bc003c7f568482331a089dcba18e6a472036
+          path: build/opengym-fork
+          persist-credentials: false
+      - name: Aplicar patches antes de instalar dependencias
+        run: node Fork/scripts/build-fork.mjs --prepare-only
+      - name: Instalar dependencias do frontend pelo lockfile
+        working-directory: build/opengym-fork/frontend
+        run: npm ci
+      - name: Preparar o fork completo mobile e os avisos legais
+        run: node Fork/scripts/build-fork.mjs
       - name: Validar configuracao e regras de geracao
         run: npm run check
+      - name: Testar conversao dos dados anteriores
+        run: node --test Fork/tests/gymapp-migration.test.mjs
+      - name: Testar campos, recordes e persistencia do fork
+        working-directory: build/opengym-fork/frontend
+        run: >-
+          npx vitest run src/lib/gymapp-records.test.js src/lib/set-records.test.js
+          src/lib/onerm.test.js src/lib/finish-workout.test.js src/lib/workout-date.test.js
+          src/sheets.weight-input.test.jsx src/sheets.config-typing.test.jsx
+          src/sheets.weighin.test.jsx src/lib/gymapp-migration-store.test.js --reporter=dot
       - name: Testar regras locais e protocolo Swift
         run: swift test
       - name: Instalar XcodeGen verificado
@@ -63,12 +86,18 @@ jobs:
           "$XCODEGEN" generate --spec project.json
           node --input-type=module -e 'import { readFileSync } from "node:fs"; const scheme = readFileSync("GymProbe.xcodeproj/xcshareddata/xcschemes/GymProbe.xcscheme", "utf8"); if (!/buildForArchiving\s*=\s*"YES"/.test(scheme)) throw new Error("O esquema nao permite arquivo");'
           plutil -lint Phone-Info.plist Watch-Info.plist Watch.entitlements
+      - name: Integrar plugins Capacitor iOS
+        shell: bash
+        run: |
+          set -euo pipefail
+          pod --version
+          pod install --project-directory=build/full
       - name: Compilar arquivo completo para dispositivos sem assinatura
         shell: bash
         run: |
           set -euo pipefail
           xcodebuild -version
-          xcodebuild -project build/full/GymProbe.xcodeproj -scheme GymProbe -configuration Release \
+          xcodebuild -workspace build/full/GymProbe.xcworkspace -scheme GymProbe -configuration Release \
             -destination 'generic/platform=iOS' -archivePath build/full/GymProbe.xcarchive \
             -resultBundlePath build/full/Archive.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' archive \
@@ -118,22 +147,22 @@ jobs:
         run: |
           set -euo pipefail
           # O destino infere o SDK por target; -sdk global forca indevidamente o Watch para iOS.
-          xcodebuild -project build/full/GymProbe.xcodeproj -scheme GymProbeUITests -configuration Debug \
+          xcodebuild -workspace build/full/GymProbe.xcworkspace -scheme GymProbeUITests -configuration Debug \
             -destination "id=$SIMULATOR_ID" -destination-timeout 60 -derivedDataPath build/simulator \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing \
             2>&1 | tee build/full/simulator-build.log
           node scripts/verify-archive.mjs --simulator build/simulator/Build/Products/Debug-iphonesimulator/GymProbe.app \
             2>&1 | tee build/full/simulator-package.log
       - name: Executar treino e persistencia na interface do iPhone
-        timeout-minutes: 6
+        timeout-minutes: 16
         shell: bash
         run: |
           set -euo pipefail
-          xcodebuild -project build/full/GymProbe.xcodeproj -scheme GymProbeUITests -configuration Debug \
+          xcodebuild -workspace build/full/GymProbe.xcworkspace -scheme GymProbeUITests -configuration Debug \
             -destination "id=$SIMULATOR_ID" -destination-timeout 60 -derivedDataPath build/simulator \
             -resultBundlePath build/full/UITests.xcresult -parallel-testing-enabled NO \
-            -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
-            -maximum-test-execution-time-allowance 180 \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
+            -maximum-test-execution-time-allowance 300 \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO test-without-building \
             2>&1 | tee build/full/simulator-test.log
       - name: Exportar resumo e capturas dos testes de interface
@@ -168,5 +197,7 @@ jobs:
             build/full/ui-test-summary.json
             build/full/screenshots/
             build/full/project.json
+            build/full/fork-build.json
+            build/full/Podfile.lock
             build/full/GymProbe.xcodeproj/xcshareddata/xcschemes/
             docs/TESTE_DISPOSITIVOS.md

@@ -53,7 +53,7 @@ struct HistoryView: View {
                                 let count = earnedRecords(session, in: sessions).count
                                 if count > 0 { Label("\(count) novo(s) recorde(s)", systemImage: "trophy.fill").font(.caption.bold()).foregroundStyle(GymStyle.lime) }
                             }
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(.plain).accessibilityIdentifier("history-row-\(session.name)")
                     }
                 }.padding(20)
             }.background(GymStyle.background).navigationTitle("Evolução").navigationBarTitleDisplayMode(.inline)
@@ -94,13 +94,13 @@ struct SessionDetail: View {
                     Label("TREINO CONCLUÍDO", systemImage: "checkmark.seal.fill").font(.caption.bold()).foregroundStyle(GymStyle.lime)
                     Text(session.name).font(.title.bold())
                     Text(session.startedAt.formatted(date: .long, time: .shortened)).font(.caption).foregroundStyle(.secondary)
-                    HStack { Metric(value: "\(Int(session.duration() / 60))", label: "minutos"); Metric(value: shortNumber(session.volume), label: "kg de volume"); Metric(value: "\(session.completedSets)", label: "séries") }
+                    HStack { Metric(value: "\(Int(session.duration() / 60))", label: "minutos"); Metric(value: shortNumber(session.volume), label: "kg de volume", identifier: "summary-volume"); Metric(value: "\(session.completedSets)", label: "séries", identifier: "summary-sets") }
                 }
                 if !records.isEmpty {
                     GymCard {
                         Label("Os teus novos recordes", systemImage: "trophy.fill").font(.headline).foregroundStyle(GymStyle.lime)
                         ForEach(records, id: \.self) { Text($0).font(.subheadline) }
-                        Text("Comparação com treinos anteriores; a primeira marca também inicia um recorde.").font(.caption2).foregroundStyle(.secondary)
+                        Text("Melhorias face às séries concluídas deste exercício em treinos anteriores.").font(.caption2).foregroundStyle(.secondary)
                     }
                 }
                 ForEach(session.exercises) { exercise in
@@ -120,18 +120,14 @@ struct SessionDetail: View {
 }
 
 func earnedRecords(_ session: WorkoutSession, in all: [WorkoutSession]) -> [String] {
-    let earlier = GymStats(sessions: all.filter { $0.startedAt < session.startedAt })
-    let current = GymStats(sessions: [session])
-    var result: [String] = []
-    for id in Set(session.exercises.map(\.exerciseID)).sorted() {
-        let prior = earlier.records(for: id)
-        let now = current.records(for: id)
-        let name = ExerciseCatalog.find(id)?.name ?? id
-        if now.maxWeight > prior.maxWeight { result.append("\(name) · carga \(shortNumber(now.maxWeight)) kg") }
-        if now.maxReps > prior.maxReps { result.append("\(name) · \(now.maxReps) repetições") }
-        if now.best1RM > prior.best1RM { result.append("\(name) · 1RM estimado \(shortNumber(now.best1RM)) kg") }
-        if now.bestSetVolume > prior.bestSetVolume { result.append("\(name) · série \(shortNumber(now.bestSetVolume)) kg") }
-        if now.bestSessionVolume > prior.bestSessionVolume { result.append("\(name) · sessão \(shortNumber(now.bestSessionVolume)) kg") }
+    GymStats(sessions: all).earnedRecords(in: session).map { record in
+        let name = ExerciseCatalog.find(record.exerciseID)?.name ?? record.exerciseID
+        switch record.metric {
+        case .maxWeight: return "\(name) · carga \(shortNumber(record.value)) kg"
+        case .maxReps: return "\(name) · \(Int(record.value)) repetições"
+        case .estimated1RM: return "\(name) · 1RM estimado \(shortNumber(record.value)) kg"
+        case .setVolume: return "\(name) · série \(shortNumber(record.value)) kg"
+        case .sessionVolume: return "\(name) · sessão \(shortNumber(record.value)) kg"
+        }
     }
-    return result
 }

@@ -1,0 +1,158 @@
+diff --git a/frontend/src/lib/finish-workout.ts b/frontend/src/lib/finish-workout.ts
+index 0f56caf2..076b9db4 100644
+--- a/frontend/src/lib/finish-workout.ts
++++ b/frontend/src/lib/finish-workout.ts
+@@ -112,7 +112,10 @@ export function sessionEnd(active: { entries?: { sets?: TickedRow[] }[]; start?:
+ // load in the history before it (on an assistance machine, less help), read the way this session
+ // logs a dumbbell weight (lib/dumbbells.js). Kept here so the live mark and the summary can never
+ // disagree about what counts.
+-export const isWeightPr = (H: State, exId: string, w: unknown, as: string = 'as'): boolean => beatsWeight(exId, Number(w) || 0, bestWeightFor(H, exId, as))
++export const isWeightPr = (H: State, exId: string, w: unknown, as: string = 'as'): boolean => {
++  const previous = bestWeightFor(H, exId, as)
++  return previous > 0 && beatsWeight(exId, Number(w) || 0, previous)
++}
+ 
+ // `prs`: the exercises whose top load is a PR. `e1prs`: a heavier estimate without a heavier top
+ // set (same weight, more reps), reported apart so it can't be read as a load PR.
+diff --git a/frontend/src/lib/onerm.test.js b/frontend/src/lib/onerm.test.js
+index fdefe189..7fb0d4dc 100644
+--- a/frontend/src/lib/onerm.test.js
++++ b/frontend/src/lib/onerm.test.js
+@@ -307,10 +307,9 @@ describe('is1RMRecord', () => {
+     expect(is1RMRecord(S, 'bench', { id: 'bench', sets: [{ w: 80, r: 5, done: true }] })).toBeNull()
+   })
+ 
+-  it('counts the first ever estimate as a record', () => {
++  it('keeps the first ever estimate as a baseline without celebrating a record', () => {
+     const rec = is1RMRecord(S, 'deadlift', { id: 'deadlift', sets: [{ w: 140, r: 3, done: true }] })
+-    expect(rec.prev).toBe(0)
+-    expect(rec.est).toBe(154)
++    expect(rec).toBeNull()
+   })
+ 
+   it('says nothing for a timed or unfinished entry', () => {
+diff --git a/frontend/src/lib/onerm.ts b/frontend/src/lib/onerm.ts
+index 7b044335..02a2dcfb 100644
+--- a/frontend/src/lib/onerm.ts
++++ b/frontend/src/lib/onerm.ts
+@@ -250,7 +250,7 @@ export function is1RMRecord(S: State, exId: string, entry: Entry | null | undefi
+   if (!now) return null
+   // Held against history read the way this session logged its weight (lib/dumbbells.js).
+   const prev = best1RM(S, exId, formula, entryDbLoad(entry))
+-  return !prev || now.est > prev.est ? { ...now, prev: prev ? prev.est : 0 } : null
++  return prev && now.est > prev.est ? { ...now, prev: prev.est } : null
+ }
+ 
+ // Confidence index (0–1) of a 1RM estimate. Accounts for rep-count decay, RIR
+diff --git a/frontend/src/lib/workout-date.test.js b/frontend/src/lib/workout-date.test.js
+index 0e1f1fa0..ad9732ba 100644
+--- a/frontend/src/lib/workout-date.test.js
++++ b/frontend/src/lib/workout-date.test.js
+@@ -80,13 +80,13 @@ describe('retimeWorkout', () => {
+ })
+ 
+ describe('rebuildPrHistory', () => {
+-  it('gives the moved session the badge when it is now the first to hit a weight', () => {
++  it('keeps the moved first session as a baseline and rewards the later improvement', () => {
+     // Logged heavy-first, so the 90 kg session never claimed a record.
+     const heavy = w('heavy', '2026-01-05', '18:00', 60, [entry('bench', 100)], ['bench'])
+     const light = w('light', '2026-01-09', '18:00', 60, [entry('bench', 90)], [])
+     // The light one is moved to before the heavy one; it is now the first 90 kg ever.
+     const out = rebuildPrHistory([light, heavy], ['bench'], light)
+-    expect(out.map(x => x.prs)).toEqual([['bench'], ['bench']])
++    expect(out.map(x => x.prs)).toEqual([[], ['bench']])
+   })
+   it('takes the badge away from a session that no longer leads', () => {
+     const stale = w('b', '2026-01-05', '18:00', 60, [entry('bench', 90)], ['bench'])
+@@ -94,7 +94,7 @@ describe('rebuildPrHistory', () => {
+       w('a', '2026-01-01', '18:00', 60, [entry('bench', 100)], ['bench']),
+       stale,
+     ], ['bench'])
+-    expect(out.map(x => x.prs)).toEqual([['bench'], []])
++    expect(out.map(x => x.prs)).toEqual([[], []])
+   })
+   it('takes it away from the moved session too when it no longer leads', () => {
+     const moved = w('moved', '2026-01-05', '18:00', 60, [entry('bench', 80)], ['bench'])
+@@ -102,7 +102,7 @@ describe('rebuildPrHistory', () => {
+       w('a', '2026-01-01', '18:00', 60, [entry('bench', 100)], ['bench']),
+       moved,
+     ], ['bench'], moved)
+-    expect(out.map(x => x.prs)).toEqual([['bench'], []])
++    expect(out.map(x => x.prs)).toEqual([[], []])
+   })
+   // Imports and backfilled sessions are filed with no badges on purpose. Rebuilding by pure
+   // chronology would hand a year of imported history trophies it never had.
+@@ -129,7 +129,7 @@ describe('rebuildPrHistory', () => {
+       w('a', '2026-01-01', '18:00', 60, [entry('bench', 100), entry('squat', 140)], ['bench', 'squat']),
+       later,
+     ], ['bench'], later)
+-    expect(out[0].prs).toEqual(['squat', 'bench'])
++    expect(out[0].prs).toEqual(['squat'])
+     expect(out[1].prs).toEqual(['squat'])
+   })
+   it('leaves a session that does not train the exercise untouched', () => {
+@@ -137,7 +137,7 @@ describe('rebuildPrHistory', () => {
+     const list = [w('a', '2026-01-01', '18:00', 60, [entry('squat', 140)], ['squat']), moved]
+     const out = rebuildPrHistory(list, ['bench'], moved)
+     expect(out[0]).toBe(list[0])
+-    expect(out[1].prs).toEqual(['bench'])
++    expect(out[1].prs).toEqual([])
+   })
+   it('an unloaded or cardio entry is never a record', () => {
+     const moved = w('b', '2026-01-05', '18:00', 60, [entry('pullup', 0)], [])
+@@ -153,7 +153,7 @@ describe('rebuildPrHistory', () => {
+       w('a', '2026-01-01', '18:00', 60, [entry('bench', 100)], ['bench']),
+       moved,
+     ], ['bench'], moved)
+-    expect(out.map(x => x.prs)).toEqual([['bench'], []])
++    expect(out.map(x => x.prs)).toEqual([[], []])
+   })
+   it('a session that cannot gain a badge still raises the bar for the next', () => {
+     // The imported 100 kg carries no badge, and must still stop the mover claiming 90 kg.
+@@ -173,7 +173,7 @@ describe('rebuildPrHistory', () => {
+       moved,
+       w('later', '2026-01-08', '18:00', 60, [entry(assisted, 30)], [assisted]),
+     ], [assisted], moved)
+-    expect(out.map(x => x.prs)).toEqual([[assisted], []])
++    expect(out.map(x => x.prs)).toEqual([[], []])
+   })
+   it('does nothing without exercises and never mutates the input', () => {
+     const list = [w('a', '2026-01-01', '18:00', 60, [entry('bench', 100)], ['bench'])]
+@@ -202,17 +202,17 @@ describe('moveWorkout', () => {
+   it('rebuilds the badges of every exercise the session trained', () => {
+     // 90 kg on 2026-01-03 beats the 80 kg before it, and the 100 kg session still leads.
+     const out = moveWorkout(list(), { id: 'c' }, '2026-01-03', '07:00')
+-    expect(out.map(x => [x.id, x.prs])).toEqual([['a', ['bench']], ['c', ['bench']], ['b', ['bench']]])
++    expect(out.map(x => [x.id, x.prs])).toEqual([['a', []], ['c', ['bench']], ['b', ['bench']]])
+   })
+   it('a session left where it is never gains a badge from someone else moving', () => {
+     // 'c' (90 kg, no badge) moves to the front. 'a' (80 kg) now trails it and loses its badge;
+     // nothing that stayed put is handed one.
+     const out = moveWorkout(list(), { id: 'c' }, '2025-12-31', '07:00')
+-    expect(out.map(x => [x.id, x.prs])).toEqual([['c', ['bench']], ['a', []], ['b', ['bench']]])
++    expect(out.map(x => [x.id, x.prs])).toEqual([['c', []], ['a', []], ['b', ['bench']]])
+   })
+   it('a session moved after a heavier one loses its badge', () => {
+     const out = moveWorkout(list(), { id: 'a' }, '2026-01-07', '07:00')
+-    expect(out.map(x => [x.id, x.prs])).toEqual([['b', ['bench']], ['a', []], ['c', []]])
++    expect(out.map(x => [x.id, x.prs])).toEqual([['b', []], ['a', []], ['c', []]])
+   })
+   it('places the session by start time within the day it lands on', () => {
+     const out = moveWorkout(list(), { id: 'c' }, '2026-01-05', '07:00')
+diff --git a/frontend/src/lib/workout-date.ts b/frontend/src/lib/workout-date.ts
+index d2ef56b6..d95b0017 100644
+--- a/frontend/src/lib/workout-date.ts
++++ b/frontend/src/lib/workout-date.ts
+@@ -78,9 +78,10 @@ export function rebuildPrHistory(workouts: Workout[], exerciseIds: Iterable<stri
+       // written, so a session that cannot gain one still raises the bar for the next. "Leads"
+       // is the finish sheet's own test (beatsWeight): on an assistance machine the record is the
+       // least help, so there a lighter load leads (issue #232).
+-      const leads = beatsWeight(e.id, top, best.get(e.id) || 0)
++      const previous = best.get(e.id) || 0
++      const leads = beatsWeight(e.id, top, previous)
+       if (leads) best.set(e.id, top)
+-      if (leads && (w === moved || had.includes(e.id))) kept.push(e.id)
++      if (previous > 0 && leads && (w === moved || had.includes(e.id))) kept.push(e.id)
+     }
+     if (!trains) return w
+     const prs = [...new Set([...had.filter(id => !ids.has(id)), ...kept])]

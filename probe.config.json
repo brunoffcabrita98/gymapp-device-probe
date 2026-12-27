@@ -1,8 +1,9 @@
 {
   "bundleId": "com.brunoffcabrita98.gymapp.probe",
   "displayName": "GymApp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "buildNumber": "1",
   "iOS": "16.0",
-  "watchOS": "10.0"
+  "watchOS": "10.0",
+  "frontend": "opengym"
 }

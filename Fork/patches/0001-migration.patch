@@ -1,0 +1,26 @@
+diff --git a/frontend/src/store/useStore.js b/frontend/src/store/useStore.js
+index 172ca8da..ff0a13a8 100644
+--- a/frontend/src/store/useStore.js
++++ b/frontend/src/store/useStore.js
+@@ -29,6 +29,7 @@ import { loadCfAccess, reloadCfAccess } from '../lib/cf-access.js'
+ import { loadCoachDevice, saveCoachDevice, coachDeviceSettings } from '../lib/coach-device.js'
+ import { initCoachSchedule } from '../lib/coach-schedule.js'
+ import { RTL_LANGS } from '../lib/i18n-core.ts'
++import { legacyStateForFreshInstall } from '../lib/gymapp-migration.js'
+ import { DEFAULT_TEMPLATE_ID } from '../lib/structuralBalanceTemplates.js'
+ 
+ import { WC_DEFAULT } from '../lib/workout-controls.js'
+@@ -2289,8 +2290,12 @@ export const useStore = create((set, get) => {
+           finishBoot()
+           return
+         }
+-        const saved = await nativeLoad()
++        let saved = await nativeLoad()
+         const S = get().S
++        if (!saved && !hasData(S) && !(S._ts > 0)) {
++          try { saved = await legacyStateForFreshInstall() }
++          catch { console.warn('GymApp migration was not applied; the original local file remains available in the native profile.') }
++        }
+         if (saved && (!(S._ts > 0) || (saved._ts || 0) >= S._ts)) {
+           persist(sanitizeAccent(Object.assign(clone(DEF), saved)), false, false)
+         } else if (hasData(S) || S._ts > 0) {

@@ -1,57 +1,40 @@
-# GymApp
+# GymApp — fork pessoal do openGym
 
-Aplicação pessoal de ginásio para iPhone, com armazenamento local e aplicação Apple Watch incluída. A versão 0.2.0 evolui a prova de instalação para a primeira versão funcional. Não necessita de servidor, conta na aplicação ou subscrição.
+A versão 0.3.0 passa a usar a aplicação openGym completa em modo mobile local, com o catálogo e as demonstrações originais. A base está fixada em `DuarteSantos8/openGym@1160bc003c7f568482331a089dcba18e6a472036`. O protótipo SwiftUI anterior permanece no código e fornece o Perfil nativo com medições, alimentação e cópias JSON.
 
-## Um único pacote
+A entrega continua a ser **um único `GymApp-unsigned.ipa`**, com iPhone e companion Watch. A instalação e os sensores no relógio continuam por validar; a utilização no iPhone não depende deles.
 
-A entrega é sempre **GymApp-unsigned.ipa**. Inclui a aplicação iPhone e o companion Watch com o código de treino HealthKit. Não existem IPAs separados para iPhone, Watch ou Saúde.
+## Licenças e recursos
 
-O identificador iPhone mantém-se `com.brunoffcabrita98.gymapp.probe` para permitir atualizar a instalação anterior. A preservação dos dados depende de o instalador manter a identidade e o armazenamento. A aplicação anterior foi instalada no iPhone com Sideloadly; a instalação no Watch não foi conseguida nessa prova.
+Código AGPL v3: ver `LICENSE`. Os avisos originais estão integralmente em `NOTICE.md`. Os media têm licença própria: este fork não comercial mantém os ficheiros de 180 px inalterados dentro da aplicação derivada. Não é uma biblioteca, API ou pacote independente de imagens. A exceção App Store do autor não abrange este fork. Não usar os media como entrada de ferramentas de IA.
 
-Incluir o companion no IPA não garante que o instalador o assine e provisione. A instalação com conta gratuita no Apple Watch continua por validar. A capacidade HealthKit declarada no projeto tem de ser preservada no perfil de assinatura do Watch para funcionar num dispositivo.
+Detalhes de proveniência, construção e dados: [Fork/README.md](Fork/README.md).
 
-## Desenvolvimento e armazenamento
+## Trabalhar de forma independente
 
-A interface iPhone é SwiftUI; modelos e protocolo de comunicação usam Foundation. O catálogo inicial contém descrições próprias e símbolos do sistema, sem vídeos ou fotografias extraídos de terceiros. As demonstrações do OpenGym ficam pendentes da integração compatível com as respetivas condições de licença; não são apresentadas como vídeos disponíveis nesta entrega.
+Não é necessário esta conversa nem um servidor nosso para usar a aplicação ou continuar o projeto. O código e os scripts estão neste repositório. O desenvolvimento pode ser feito no Windows; o GitHub Actions faz a compilação macOS/Xcode. Para executar a compilação Apple numa máquina própria seria necessário macOS/Xcode.
 
-Os registos de treino, planos, medições e alimentação são locais. Não existe backend social, rankings entre utilizadores, pesquisa de ginásios nem aconselhamento automático de treino ou nutrição nesta versão. Valores de calorias introduzidos pelo utilizador não constituem uma recomendação clínica.
+1. Instalar Node 24 e Git no Windows e clonar este repositório.
+2. Obter a base fixada em `build/opengym-fork` com Git e fazer checkout da revisão indicada acima. Esta pasta é uma cache de construção e está ignorada no repositório principal.
+3. Executar `node Fork/scripts/build-fork.mjs --prepare-only`, depois `npm ci` dentro de `build/opengym-fork/frontend`.
+4. As alterações mantidas são `Fork/patches/`, módulos em `Fork/Web/` e fontes iOS em `Fork/NativeShell/` e `Native/`. As alterações feitas apenas na cache `build/` não são publicadas por um push do repositório principal; devem ser preservadas num patch antes de reconstruir.
+5. Executar `node Fork/scripts/build-fork.mjs` e `npm run check` na raiz. Testes de migração: `node --test Fork/tests/gymapp-migration.test.mjs`.
+6. Enviar as alterações para `main`. O workflow compila e disponibiliza o IPA em Actions. Usar Sideloadly com a mesma identidade para atualizar o iPhone.
 
-Não desinstalar a aplicação para resolver uma atualização sem exportar previamente os dados. A desinstalação pode eliminar o armazenamento local. Exportações contêm informação pessoal: guardar em local privado e nunca anexar ao repositório público.
+O Windows prepara e testa o frontend/configuração. Os testes Swift e a compilação iOS são executados no Mac do GitHub. Não colocar Apple IDs, palavras-passe, certificados, perfis, fotografias pessoais ou dados reais de saúde neste repositório.
 
-## Verificação no Windows
+## Dados e atualização
 
-Requisito: Node 22 ou posterior. Não é necessário `npm install`.
+O identificador iPhone mantém-se `com.brunoffcabrita98.gymapp.probe`. Atualizar sem desinstalar; a preservação do contentor também depende do instalador manter a identidade. Fazer uma exportação antes de reinstalações ou mudanças de conta/identificador.
 
-```powershell
-npm run check
-node scripts/generate-project.mjs
-```
+A migração inicial lê e preserva o JSON da versão 0.2.0. Só importa planos e treinos quando o armazenamento OpenGym está vazio. Mantém datas, séries, cargas, repetições, pausas e notas. Correspondências de exercícios são explícitas; os restantes são preservados como personalizados. Não há migração destrutiva nem substituição silenciosa de um armazenamento OpenGym existente.
 
-A geração escreve a especificação XcodeGen e os plists em `build/full/`. Compilar aplicações Apple exige macOS/Xcode; o Windows valida o gerador e os respetivos testes. Os testes Swift são executados no runner macOS.
+Medições, alimentos e objetivos continuam no armazenamento GymApp original, acessível em **Calorias e medições**. Não existe sincronização automática destes dados com as medições próprias do OpenGym. O modo mobile mantém os treinos localmente, incluindo um ficheiro privado; funcionalidades externas opcionais só devem ser configuradas pelo utilizador se as pretender usar.
 
-## Compilação
+## Build e evidência
 
-O workflow [.github/workflows/ios-probe.yml](.github/workflows/ios-probe.yml) arranca em alterações de `main` ou manualmente em **Actions → Build GymApp completo → Run workflow**. O runner predefinido é `macos-26-intel`; `macos-26` continua disponível na execução manual. Não há seleção de variantes.
+O workflow público `.github/workflows/ios-probe.yml` usa Node 24, Xcode 26.6, XcodeGen 2.49.1 com checksum e CocoaPods. Não usa credenciais Apple. Exige repositório público antes de iniciar o runner, evitando execução de macOS num repositório privado sujeito a quotas/faturação.
 
-O repositório [brunoffcabrita98/gymapp-device-probe](https://github.com/brunoffcabrita98/gymapp-device-probe) é público. O workflow exige essa condição antes de iniciar o runner. Não contém segredos Apple, certificados, perfis, dados de saúde nem assinatura automática.
+O artefacto `gymapp-completo-N` contém apenas um IPA, SHA-256 e metadados. `gymapp-evidencia-N` contém logs/resultados separados, sem duplicar o IPA. A retenção é de sete dias. O IPA está sem assinatura e precisa de ser assinado pelo instalador.
 
-Ferramentas fixadas: Xcode 26.6, XcodeGen 2.49.1 com checksum e ações GitHub referenciadas por commit. Node usa a linha 24. A imagem macOS pode mudar; o workflow falha se o Xcode selecionado deixar de existir.
-
-A pipeline executa os testes Node e Swift, compila o arquivo Release e verifica os dois executáveis de dispositivo, os identificadores, a relação iPhone/Watch, a igualdade das versões e a declaração HealthKit do target Watch. Depois produz um único IPA e executa um percurso de interface no simulador: iniciar treino livre, adicionar exercício, concluir uma série, reabrir o processo, retomar, guardar e consultar o histórico. Esse teste também recolhe capturas dos ecrãs. Uma falha no teste de interface faz falhar o workflow; o IPA já compilado e os logs continuam a ser disponibilizados para diagnóstico.
-
-O artefacto `gymapp-completo-<execução>` é disponibilizado logo após a verificação do arquivo, antes dos testes de interface, e retido durante sete dias. Inclui:
-
-- `GymApp-unsigned.ipa` e checksum SHA-256;
-- `build-metadata.json`, com commit, versão, build e hashes dos executáveis;
-
-O artefacto separado `gymapp-evidencia-<execução>` contém logs de compilação, boot e execução, resumo dos testes e capturas PNG quando disponíveis. O IPA não é duplicado nesse artefacto. Os bundles completos de resultados e gravações de vídeo não são publicados.
-
-A existência de um ZIP de artefactos não prova sucesso: uma compilação falhada pode disponibilizar apenas logs. O IPA produzido está **sem assinatura** e requer assinatura e instalação pelo utilizador. A verificação da declaração HealthKit não prova que o instalador final tenha provisionado essa capacidade.
-
-## Teste nos equipamentos
-
-Consultar [docs/TESTE_DISPOSITIVOS.md](docs/TESTE_DISPOSITIVOS.md). Separar sempre compilação, assinatura, instalação iPhone, instalação Watch, comunicação e leitura de amostras cardíacas.
-
-Na aplicação Watch, o treino de Saúde começa por ação no relógio. **Terminar e guardar** cria um treino real na aplicação Saúde; **Descartar sessão** termina sem o guardar. Não existem batimentos ou calorias simulados. A última amostra recebida pode estar desatualizada e deve ser avaliada com a respetiva hora.
-
-A recuperação de uma sessão HealthKit depois do encerramento forçado do processo Watch ainda não foi implementada. Concluir ou descartar a sessão antes de encerrar a aplicação do relógio. Os contadores de séries do teste Watch e os registos detalhados de séries do iPhone são estruturas diferentes; não assumir sincronização bidirecional dos planos ou do histórico.
+Um ZIP disponível não prova que todos os testes passaram: consultar o resultado de cada etapa. Separar sempre compilação, verificações de pacote, testes em simulador, assinatura e teste físico no iPhone/Watch.

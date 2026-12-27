@@ -1,0 +1,48 @@
+diff --git a/frontend/src/App.jsx b/frontend/src/App.jsx
+index 44868a06..fae715a7 100644
+--- a/frontend/src/App.jsx
++++ b/frontend/src/App.jsx
+@@ -145,6 +145,36 @@ function applyPrefs(theme, accent) {
+   if (MOBILE) { setSystemBarsLight(de.dataset.theme === 'light'); setSystemAccent(accent) }
+ }
+ 
++// GymApp's existing measurements and food log remain in the native local store.
++// Keep their entry point available independently of openGym's optional modules.
++function NativeProfileShortcut() {
++  const [available, setAvailable] = useState(false)
++  const [opening, setOpening] = useState(false)
++  useEffect(() => {
++    let active = true
++    nativePlatform().then(platform => { if (active) setAvailable(platform === 'ios') })
++    return () => { active = false }
++  }, [])
++  if (!available) return null
++  const open = async () => {
++    if (opening) return
++    setOpening(true)
++    try {
++      const { registerPlugin } = await import('@capacitor/core')
++      await registerPlugin('GymAppBridge').openProfile()
++    } catch (error) {
++      useUI.getState().toast(error?.message || 'Não foi possível abrir o perfil. Tenta novamente.')
++    } finally { setOpening(false) }
++  }
++  return <button type="button" className="btn" data-testid="gymapp-profile"
++    aria-label="Calorias e medições" onClick={open} disabled={opening}
++    style={{ position: 'fixed', insetInlineEnd: 12, bottom: 'calc(var(--sab, 0px) + 82px)', zIndex: 60,
++      minHeight: 44, padding: '9px 13px', fontSize: 13, borderRadius: 16,
++      background: 'var(--surface)', color: 'var(--label)', boxShadow: '0 2px 12px #0005' }}>
++    {opening ? 'A abrir…' : 'Calorias e medições'}
++  </button>
++}
++
+ function Shell() {
+   const navigate = useNavigate()
+   const loc = useLocation()
+@@ -643,5 +673,5 @@ export default function App() {
+       autoGymHere()
+     })
+   }, [])
+-  return <HashRouter><Shell /></HashRouter>
++  return <HashRouter><Shell /><NativeProfileShortcut /></HashRouter>
+ }

@@ -25,6 +25,7 @@ export function specification(variant, directory, config) {
   if (Number(config.buildNumber) < 1) throw new Error('buildNumber tem de ser positivo.');
   const companion = true;
   const health = true;
+  const fork = config.frontend === 'opengym';
   const source = path => relative(directory, resolve(root, path)).replaceAll('\\', '/');
   const baseInfo = {
     CFBundleDisplayName: config.displayName,
@@ -49,6 +50,35 @@ export function specification(variant, directory, config) {
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: companion ? '$(inherited) HAS_WATCH_COMPANION' : '$(inherited)' } }
     }
   };
+  if (fork) {
+    // CocoaPods embeds its frameworks through generated shell phases.
+    targets.GymProbe.settings.base.ENABLE_USER_SCRIPT_SANDBOXING = 'NO';
+    targets.GymProbe.sources = [
+      { path: source('Native/Shared') },
+      { path: source('Native/iPhone'), excludes: ['GymProbeApp.swift'] },
+      { path: source('Fork/NativeShell') },
+      { path: 'public', type: 'folder', buildPhase: 'resources' },
+      { path: 'capacitor.config.json', buildPhase: 'resources' }
+    ];
+    files['Phone-Info.plist'] = plist({ ...baseInfo, LSRequiresIPhoneOS: true, UILaunchScreen: {},
+      UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false,
+        UISceneConfigurations: { UIWindowSceneSessionRoleApplication: [{ UISceneConfigurationName: 'GymApp' }] } },
+      NSCameraUsageDescription: 'Ler códigos de alimentos ou de equipamento quando escolher essa função.',
+      NSFaceIDUsageDescription: 'Confirmar a sua identidade nas funções que optar por proteger.',
+      NSPhotoLibraryAddUsageDescription: 'Guardar uma imagem de resumo quando escolher partilhar o treino.',
+      UISupportedInterfaceOrientations: ['UIInterfaceOrientationPortrait'] });
+    const frontend = resolve(process.env.OPEN_GYM_SOURCE || resolve(root, 'build/opengym-fork'), 'frontend');
+    const pods = relative(directory, resolve(frontend, 'node_modules')).replaceAll('\\', '/');
+    const dependencies = [
+      ['Capacitor', '@capacitor/ios'], ['CapacitorCordova', '@capacitor/ios'],
+      ['AparajitaCapacitorSecureStorage', '@aparajita/capacitor-secure-storage'],
+      ['CapacitorMlkitBarcodeScanning', '@capacitor-mlkit/barcode-scanning'],
+      ['CapacitorApp', '@capacitor/app'], ['CapacitorFilesystem', '@capacitor/filesystem'],
+      ['CapacitorLocalNotifications', '@capacitor/local-notifications'],
+      ['CapacitorShare', '@capacitor/share'], ['CapacitorSplashScreen', '@capacitor/splash-screen']
+    ];
+    files.Podfile = `require_relative '${pods}/@capacitor/ios/scripts/pods_helpers'\nplatform :ios, '${config.iOS}'\nuse_frameworks!\nproject 'GymProbe.xcodeproj'\ntarget 'GymProbe' do\n${dependencies.map(([name, path]) => `  pod '${name}', :path => '${pods}/${path}'`).join('\n')}\nend\npost_install do |installer|\n  assertDeploymentTarget(installer)\n  installer.pods_project.targets.each do |target|\n    target.build_configurations.each do |configuration|\n      configuration.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '${config.iOS}'\n      configuration.build_settings['CODE_SIGNING_ALLOWED'] = 'NO'\n    end\n  end\nend\n`;
+  }
   if (companion) {
     targets.GymProbe.dependencies = [{ target: 'GymProbeWatch', embed: true, link: false,
       codeSign: false, copy: { destination: 'productsDirectory', subpath: '$(CONTENTS_FOLDER_PATH)/Watch' } }];

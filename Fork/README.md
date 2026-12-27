@@ -1,0 +1,33 @@
+# GymApp: fork pessoal e não comercial do openGym
+
+Base integral: [DuarteSantos8/openGym](https://github.com/DuarteSantos8/openGym), revisão `1160bc003c7f568482331a089dcba18e6a472036` (1.4.7). A aplicação usa o frontend React/Vite original completo e uma shell Capacitor iOS local. Não é uma extração das animações para o protótipo SwiftUI independente.
+
+O código e as alterações deste fork seguem a GNU AGPL v3, incluída em `LICENSE`. Os avisos upstream estão integralmente em `NOTICE.md`. Os media têm condições próprias: este fork não comercial mantém apenas os ficheiros originais de 180 px, inalterados e dentro da aplicação derivada. Não disponibiliza uma API ou pacote independente de media, nem versões de maior resolução. A exceção App Store do autor não abrange este fork; a entrega atual é uma IPA pessoal sem assinatura para instalação pelo utilizador.
+
+Os media não são usados como entrada de ferramentas de IA. Os testes automáticos inspecionam ficheiros, URLs e controlos; não se devem abrir com ferramentas de IA capturas ou vídeos que contenham os media Gym visual.
+
+## Construção
+
+O workflow obtém o checkout completo da revisão identificada em `build/opengym-fork`, aplica `Fork/patches/*.patch` e copia os módulos de `Fork/Web` antes de instalar as dependências. `Fork/scripts/build-fork.mjs` usa `VITE_MOBILE=1`, sem backend e sem histórico fictício, executa o empacotamento upstream e o CLI Capacitor. O XcodeGen prepara a shell e o CocoaPods liga os plugins iOS.
+
+Conservar a identidade `com.brunoffcabrita98.gymapp.probe` e atualizar a instalação existente. O IPA inclui o companion Watch; o seu funcionamento continua adiado até existir uma instalação e assinatura válidas no relógio.
+
+## Dados anteriores
+
+A ponte `GymAppBridge` lê `ApplicationSupport/GymApp/gym-data-v1.json` e preserva esse ficheiro. Só um armazenamento OpenGym local vazio permite a importação inicial. Um ficheiro OpenGym existente ou ilegível nunca é substituído silenciosamente.
+
+A conversão mantém planos, sessões, séries, datas, pausas, cargas, repetições e notas. Os exercícios com correspondência explícita usam o ID original OpenGym; os restantes conservam-se como exercícios personalizados, com referência ao ID legado e sem animação de outro movimento. Uma reabertura não deve duplicar o histórico.
+
+Medições, alimentação e objetivos mantêm-se no ficheiro GymApp original e são acessíveis pelo botão **Calorias e medições**, que abre o Perfil nativo. A sua exportação JSON continua disponível. Não existe sincronização bidirecional automática destes dados com as medições próprias do OpenGym.
+
+O ficheiro legado preservado e a manutenção do bundle ID não substituem a validação da atualização pelo instalador no equipamento. Exportar uma cópia antes de reinstalar ou mudar a identidade de assinatura.
+
+## Verificação
+
+- Testes Foundation/Swift: edição numérica, recordes, dados e persistência reais em diretórios temporários.
+- Testes Node da conversão GymApp e do empacotamento.
+- Testes Vitest das regras OpenGym alteradas: primeira execução estabelece referência; apenas melhorias posteriores geram PR.
+- Arquivo para dispositivos: IDs, versões, plataformas e famílias iPhone/Watch.
+- Testes de interface: arranque da aplicação derivada e acesso aos formulários nativos. Indicar sempre separadamente o que foi efetivamente executado no simulador e no dispositivo.
+
+As dependências de execução foram atualizadas dentro dos intervalos de versões compatíveis via `npm audit fix`. Os resultados da auditoria devem ser revalidados no momento da compilação; não são aplicadas atualizações principais forçadas.

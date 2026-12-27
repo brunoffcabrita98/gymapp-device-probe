@@ -169,6 +169,17 @@ struct ExerciseRecords: Equatable {
     var bestSessionVolume: Double = 0
 }
 
+enum ExerciseRecordMetric: String, Equatable {
+    case maxWeight, maxReps, estimated1RM, setVolume, sessionVolume
+}
+
+struct EarnedExerciseRecord: Equatable {
+    let exerciseID: String
+    let metric: ExerciseRecordMetric
+    let value: Double
+    let previousValue: Double
+}
+
 struct GymStats {
     let sessions: [WorkoutSession]
     var sessionCount: Int { sessions.count }
@@ -187,6 +198,33 @@ struct GymStats {
             }
         }
         return record
+    }
+    func earnedRecords(in session: WorkoutSession) -> [EarnedExerciseRecord] {
+        let earlierSessions = sessions.filter { $0.startedAt < session.startedAt }
+        let earlier = GymStats(sessions: earlierSessions)
+        let current = GymStats(sessions: [session])
+        var result: [EarnedExerciseRecord] = []
+        for id in Set(session.exercises.map(\.exerciseID)).sorted() {
+            let hasPreviousCompletedSet = earlierSessions.contains { previous in
+                previous.exercises.contains { exercise in
+                    exercise.exerciseID == id && exercise.sets.contains { $0.completed }
+                }
+            }
+            guard hasPreviousCompletedSet else { continue }
+            let prior = earlier.records(for: id)
+            let now = current.records(for: id)
+            func appendImprovement(_ metric: ExerciseRecordMetric, value: Double, previous: Double) {
+                if value > previous {
+                    result.append(EarnedExerciseRecord(exerciseID: id, metric: metric, value: value, previousValue: previous))
+                }
+            }
+            appendImprovement(.maxWeight, value: now.maxWeight, previous: prior.maxWeight)
+            appendImprovement(.maxReps, value: Double(now.maxReps), previous: Double(prior.maxReps))
+            appendImprovement(.estimated1RM, value: now.best1RM, previous: prior.best1RM)
+            appendImprovement(.setVolume, value: now.bestSetVolume, previous: prior.bestSetVolume)
+            appendImprovement(.sessionVolume, value: now.bestSessionVolume, previous: prior.bestSessionVolume)
+        }
+        return result
     }
     func muscleVolumes() -> [String: Double] {
         var result: [String: Double] = [:]

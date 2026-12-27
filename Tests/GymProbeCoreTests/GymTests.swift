@@ -99,4 +99,54 @@ final class GymTests: XCTestCase {
         state.profile.heightCM = 1
         XCTAssertThrowsError(try state.validated())
     }
+
+    private func recordSession(start: TimeInterval, weight: Double, reps: Int, completed: Bool = true) -> WorkoutSession {
+        let date = Date(timeIntervalSince1970: start)
+        let exercise = SessionExercise(exerciseID: "bench-press", sets: [SetEntry(weight: weight, reps: reps, completed: completed)])
+        return WorkoutSession(name: "Superior", startedAt: date, endedAt: date.addingTimeInterval(600), exercises: [exercise])
+    }
+
+    func testFirstCompletedExerciseSetsBaselineWithoutCelebratedRecords() {
+        let first = recordSession(start: 1000, weight: 60, reps: 8)
+        let stats = GymStats(sessions: [first])
+        XCTAssertTrue(stats.earnedRecords(in: first).isEmpty)
+        // A marca absoluta continua disponível no detalhe do exercício.
+        XCTAssertEqual(stats.records(for: "bench-press").maxWeight, 60)
+        XCTAssertEqual(stats.records(for: "bench-press").maxReps, 8)
+    }
+
+    func testSecondSessionCelebratesImprovedLoadRepetitionsAndVolumes() {
+        let first = recordSession(start: 1000, weight: 60, reps: 8)
+        let second = recordSession(start: 2000, weight: 65, reps: 10)
+        let records = GymStats(sessions: [second, first]).earnedRecords(in: second)
+        XCTAssertEqual(records.count, 5)
+        XCTAssertTrue(records.allSatisfy { $0.exerciseID == "bench-press" && $0.value > $0.previousValue })
+        XCTAssertEqual(records.first { $0.metric == .maxWeight }?.value, 65)
+        XCTAssertEqual(records.first { $0.metric == .maxWeight }?.previousValue, 60)
+        XCTAssertEqual(records.first { $0.metric == .maxReps }?.value, 10)
+        XCTAssertEqual(records.first { $0.metric == .maxReps }?.previousValue, 8)
+        XCTAssertEqual(records.first { $0.metric == .setVolume }?.value, 650)
+        XCTAssertEqual(records.first { $0.metric == .sessionVolume }?.previousValue, 480)
+    }
+
+    func testThirdSessionTyingExistingBestDoesNotCelebrateRecords() {
+        let first = recordSession(start: 1000, weight: 60, reps: 8)
+        let second = recordSession(start: 2000, weight: 65, reps: 10)
+        let third = recordSession(start: 3000, weight: 65, reps: 10)
+        XCTAssertTrue(GymStats(sessions: [third, first, second]).earnedRecords(in: third).isEmpty)
+    }
+
+    func testEarlierExerciseWithoutCompletedSetsDoesNotQualifyAsBaseline() {
+        var earlier = recordSession(start: 1000, weight: 200, reps: 50, completed: false)
+        earlier.exercises.append(SessionExercise(exerciseID: "squat", sets: [SetEntry(weight: 80, reps: 8, completed: true)]))
+        let current = recordSession(start: 2000, weight: 60, reps: 8)
+        XCTAssertTrue(GymStats(sessions: [earlier, current]).earnedRecords(in: current).isEmpty)
+    }
+
+    func testSimultaneousAndLaterSessionsDoNotQualifyAsPreviousBaseline() {
+        let current = recordSession(start: 2000, weight: 60, reps: 8)
+        let simultaneous = recordSession(start: 2000, weight: 40, reps: 6)
+        let later = recordSession(start: 3000, weight: 40, reps: 6)
+        XCTAssertTrue(GymStats(sessions: [later, current, simultaneous]).earnedRecords(in: current).isEmpty)
+    }
 }
