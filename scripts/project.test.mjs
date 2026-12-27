@@ -66,6 +66,7 @@ test('shell Capacitor exige o storyboard usado pelo plugin SplashScreen', () => 
   assert.match(storyboard, /initialViewController="gym-launch-controller"/);
   assert.throws(() => validateLaunchScreen({ GymAppFrontend: 'opengym', UILaunchStoryboardName: 'LaunchScreen' }, root), /SplashScreen/);
   assert.doesNotThrow(() => validateLaunchScreen({ GymAppFrontend: 'native' }, root));
+  assert.doesNotThrow(() => validateLaunchScreen({ GymAppFrontend: 'opengym', WKApplication: true }, root));
 });
 
 test('testes UI estão isolados do esquema de arquivo e executam um percurso no simulador', () => {

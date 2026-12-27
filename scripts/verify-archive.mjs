@@ -19,7 +19,7 @@ export function validateSupportedPlatform(info, expected, label) {
 }
 
 export function validateLaunchScreen(info, bundle) {
-  if (info.GymAppFrontend !== 'opengym') return;
+  if (info.GymAppFrontend !== 'opengym' || info.WKApplication === true) return;
   if (info.UILaunchStoryboardName !== 'LaunchScreen' || !existsSync(resolve(bundle, 'LaunchScreen.storyboardc'))) {
     throw new Error('A shell Capacitor exige LaunchScreen.storyboardc compilado para o plugin SplashScreen.');
   }
