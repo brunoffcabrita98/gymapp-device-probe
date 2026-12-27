@@ -33,7 +33,7 @@ Medições, alimentos e objetivos continuam no armazenamento GymApp original, ac
 
 ## Build e evidência
 
-O workflow público `.github/workflows/ios-probe.yml` usa Node 24, Xcode 26.6, XcodeGen 2.49.1 com checksum e CocoaPods. Não usa credenciais Apple. Exige repositório público antes de iniciar o runner, evitando execução de macOS num repositório privado sujeito a quotas/faturação.
+O workflow público `.github/workflows/ios-probe.yml` usa Node 24, Xcode 26.3 no macOS 15 ou Xcode 26.6 no macOS 26, XcodeGen 2.49.1 com checksum e CocoaPods. Usa apenas os runners standard indicados nas opções e não usa credenciais Apple. Exige repositório público antes de iniciar o runner, evitando execução de macOS num repositório privado sujeito a quotas/faturação.
 
 O artefacto `gymapp-completo-N` contém apenas um IPA, SHA-256 e metadados. `gymapp-evidencia-N` contém logs/resultados separados, sem duplicar o IPA. A retenção é de sete dias. O IPA está sem assinatura e precisa de ser assinado pelo instalador.
 
