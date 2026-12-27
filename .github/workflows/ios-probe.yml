@@ -8,7 +8,7 @@ on:
       runner:
         description: Runner macOS standard
         required: true
-        default: macos-26
+        default: macos-26-intel
         type: choice
         options:
           - macos-26
@@ -18,14 +18,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: gymapp-${{ github.ref }}-${{ github.event.inputs.runner || 'macos-26' }}
+  group: gymapp-${{ github.ref }}-${{ github.event.inputs.runner || 'macos-26-intel' }}
   cancel-in-progress: true
 
 jobs:
   build:
     # Evita iniciar um runner macOS sujeito a quotas/faturacao de repositorios privados.
     if: github.event.repository.private == false
-    runs-on: ${{ github.event.inputs.runner || 'macos-26' }}
+    runs-on: ${{ github.event.inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 50
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
@@ -127,14 +127,14 @@ jobs:
             build/full/GymApp-unsigned.ipa.sha256
             build/full/build-metadata.json
       - name: Preparar e iniciar simulador iPhone
-        timeout-minutes: 5
+        timeout-minutes: 10
         shell: bash
         run: |
           set -euo pipefail
           {
             date -u
             xcrun simctl list runtimes
-            DEVICE=$(xcrun simctl list devices available --json | node --input-type=module -e 'let s=""; for await (const c of process.stdin) s+=c; const devices=Object.values(JSON.parse(s).devices).flat().filter(d=>d.name.includes("iPhone") && d.isAvailable); const d=devices.find(d=>d.name==="iPhone 11 Pro") ?? devices[0]; if(!d) throw new Error("Nenhum simulador iPhone disponivel"); console.log(d.udid);')
+            DEVICE=$(xcrun simctl list devices available --json | node --input-type=module -e 'let s=""; for await (const c of process.stdin) s+=c; const groups=Object.entries(JSON.parse(s).devices).filter(([r,ds])=>r.includes(".iOS-") && ds.some(d=>d.isAvailable && d.name.includes("iPhone"))).sort(([a],[b])=>b.localeCompare(a,undefined,{numeric:true})); const devices=(groups[0]?.[1]??[]).filter(d=>d.name.includes("iPhone") && d.isAvailable); const d=devices.find(d=>d.name==="iPhone 11 Pro") ?? devices.find(d=>d.name==="iPhone 17 Pro") ?? devices[0]; if(!d) throw new Error("Nenhum simulador iPhone disponivel"); console.log(d.udid);')
             echo "SIMULATOR_ID=$DEVICE" >> "$GITHUB_ENV"
             echo "Simulador selecionado: $DEVICE"
             xcrun simctl boot "$DEVICE" || true
