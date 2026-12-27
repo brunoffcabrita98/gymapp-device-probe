@@ -9,6 +9,7 @@ struct ProfileView: View {
     @State private var document = GymBackupDocument()
     @State private var pendingImport: Data?
     @State private var feedback: String?
+    private var usesOpenGym: Bool { Bundle.main.object(forInfoDictionaryKey: "GymAppFrontend") as? String == "opengym" }
 
     private var latest: BodyMeasurement? { store.data.measurements.max { $0.date < $1.date } }
     private var todayCalories: Int {
@@ -70,10 +71,10 @@ struct ProfileView: View {
                     }
                     GymCard {
                         Label("OS TEUS DADOS", systemImage: "externaldrive.fill").font(.caption.bold()).foregroundStyle(GymStyle.lime)
-                        Text("Os registos ficam neste iPhone. Guarda uma cópia antes de reinstalar ou mudar de telefone.").font(.subheadline).foregroundStyle(.secondary)
-                        Button { prepareExport() } label: { Label("Exportar cópia JSON", systemImage: "square.and.arrow.up").font(.subheadline.bold()) }
+                        Text(usesOpenGym ? "Guarda aqui uma cópia das medições, alimentação, objetivos e dados da versão anterior." : "Os registos ficam neste iPhone. Guarda uma cópia antes de reinstalar ou mudar de telefone.").font(.subheadline).foregroundStyle(.secondary)
+                        Button { prepareExport() } label: { Label(usesOpenGym ? "Exportar dados nativos JSON" : "Exportar cópia JSON", systemImage: "square.and.arrow.up").font(.subheadline.bold()) }
                         Button { importing = true } label: { Label("Restaurar uma cópia", systemImage: "square.and.arrow.down").font(.subheadline.bold()) }
-                        Text("A cópia contém os teus treinos, alimentação e medições. Escolhe onde a guardas.").font(.caption).foregroundStyle(.secondary)
+                        Text(usesOpenGym ? "Para copiar os treinos atuais, usa a exportação nas definições do OpenGym. Guarda ambas as cópias antes de reinstalar." : "A cópia contém os teus treinos, alimentação e medições. Escolhe onde a guardas.").font(.caption).foregroundStyle(.secondary)
                     }
                     Text("GymApp \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") · \(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "")").font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity)
                 }.padding(20)
@@ -97,11 +98,11 @@ struct ProfileView: View {
                 pendingImport = bytes
             } catch { feedback = "Não foi possível abrir a cópia: \(error.localizedDescription)" }
         }
-        .confirmationDialog("Substituir os dados deste iPhone?", isPresented: Binding(get: { pendingImport != nil }, set: { if !$0 { pendingImport = nil } }), titleVisibility: .visible) {
+        .confirmationDialog(usesOpenGym ? "Substituir os dados nativos?" : "Substituir os dados deste iPhone?", isPresented: Binding(get: { pendingImport != nil }, set: { if !$0 { pendingImport = nil } }), titleVisibility: .visible) {
             Button("Substituir pelos dados da cópia", role: .destructive) { restore() }
             Button("Cancelar", role: .cancel) { pendingImport = nil }
         } message: {
-            Text("Os planos, treinos, medições, alimentação e objetivos atuais serão substituídos. O ficheiro atual é preservado internamente; exporta uma cópia para poderes restaurá-lo através deste ecrã.")
+            Text(usesOpenGym ? "Esta cópia substitui os dados GymApp nativos: medições, alimentação, objetivos e registos anteriores. Os treinos OpenGym são restaurados nas suas próprias definições. Exporta primeiro os dados atuais." : "Os planos, treinos, medições, alimentação e objetivos atuais serão substituídos. O ficheiro atual é preservado internamente; exporta uma cópia para poderes restaurá-lo através deste ecrã.")
         }
         .alert("Cópia de segurança", isPresented: Binding(get: { feedback != nil }, set: { if !$0 { feedback = nil } })) {
             Button("OK") { feedback = nil }

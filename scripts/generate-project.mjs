@@ -35,7 +35,8 @@ export function specification(variant, directory, config) {
     CFBundleIdentifier: '$(PRODUCT_BUNDLE_IDENTIFIER)',
     CFBundleExecutable: '$(EXECUTABLE_NAME)',
     CFBundlePackageType: 'APPL',
-    ProbeVariant: variant
+    ProbeVariant: variant,
+    GymAppFrontend: fork ? 'opengym' : 'native'
   };
   const files = {
     'Phone-Info.plist': plist({ ...baseInfo, LSRequiresIPhoneOS: true, UILaunchScreen: {},
