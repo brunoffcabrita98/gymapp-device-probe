@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { root, specification, plist } from './generate-project.mjs';
-import { validateDeviceFamily, validateSupportedPlatform } from './verify-archive.mjs';
+import { validateDeviceFamily, validateSupportedPlatform, validateLaunchScreen } from './verify-archive.mjs';
 
 const config = JSON.parse(readFileSync(resolve(root, 'probe.config.json'), 'utf8'));
 const make = () => specification('full', resolve(root, 'build/full'), config);
@@ -56,6 +56,16 @@ test('workflow distribui um IPA completo sem escolha de variantes', () => {
   assert.doesNotMatch(workflow, /inputs\.variant|matrix:|PROBE_VARIANT/);
   assert.match(workflow, /GymApp-unsigned\.ipa/);
   assert.match(workflow, /github\.event\.repository\.private == false/);
+});
+
+test('shell Capacitor exige o storyboard usado pelo plugin SplashScreen', () => {
+  const { files } = make();
+  assert.match(files['Phone-Info.plist'], /<key>UILaunchStoryboardName<\/key><string>LaunchScreen<\/string>/);
+  const storyboard = readFileSync(resolve(root, 'Fork/NativeShell/LaunchScreen.storyboard'), 'utf8');
+  assert.match(storyboard, /launchScreen="YES"/);
+  assert.match(storyboard, /initialViewController="gym-launch-controller"/);
+  assert.throws(() => validateLaunchScreen({ GymAppFrontend: 'opengym', UILaunchStoryboardName: 'LaunchScreen' }, root), /SplashScreen/);
+  assert.doesNotThrow(() => validateLaunchScreen({ GymAppFrontend: 'native' }, root));
 });
 
 test('testes UI estão isolados do esquema de arquivo e executam um percurso no simulador', () => {

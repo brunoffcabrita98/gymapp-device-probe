@@ -61,7 +61,7 @@ export function specification(variant, directory, config) {
       { path: 'public', type: 'folder', buildPhase: 'resources' },
       { path: 'capacitor.config.json', buildPhase: 'resources' }
     ];
-    files['Phone-Info.plist'] = plist({ ...baseInfo, LSRequiresIPhoneOS: true, UILaunchScreen: {},
+    files['Phone-Info.plist'] = plist({ ...baseInfo, LSRequiresIPhoneOS: true, UILaunchStoryboardName: 'LaunchScreen',
       UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false,
         UISceneConfigurations: { UIWindowSceneSessionRoleApplication: [{ UISceneConfigurationName: 'GymApp' }] } },
       NSCameraUsageDescription: 'Ler códigos de alimentos ou de equipamento quando escolher essa função.',

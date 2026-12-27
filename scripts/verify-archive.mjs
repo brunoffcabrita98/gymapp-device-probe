@@ -18,6 +18,13 @@ export function validateSupportedPlatform(info, expected, label) {
   }
 }
 
+export function validateLaunchScreen(info, bundle) {
+  if (info.GymAppFrontend !== 'opengym') return;
+  if (info.UILaunchStoryboardName !== 'LaunchScreen' || !existsSync(resolve(bundle, 'LaunchScreen.storyboardc'))) {
+    throw new Error('A shell Capacitor exige LaunchScreen.storyboardc compilado para o plugin SplashScreen.');
+  }
+}
+
 function verifySimulatorBundle(bundleArgument) {
   if (!bundleArgument || process.argv.length !== 4) throw new Error('Uso: node scripts/verify-archive.mjs --simulator <GymProbe.app>');
   if (process.platform !== 'darwin') throw new Error('A verificação do simulador exige macOS.');
@@ -30,6 +37,7 @@ function verifySimulatorBundle(bundleArgument) {
     const info = JSON.parse(execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', resolve(definition.path, 'Info.plist')], { encoding: 'utf8' }));
     validateDeviceFamily(info, definition.family, definition.path);
     validateSupportedPlatform(info, definition.platform, definition.path);
+    validateLaunchScreen(info, definition.path);
     console.log(JSON.stringify({ bundleID: info.CFBundleIdentifier, deviceFamilies: info.UIDeviceFamily, supportedPlatforms: info.CFBundleSupportedPlatforms }));
   }
 }
@@ -46,6 +54,7 @@ function verifyArchive(archiveArgument) {
     if (info.CFBundleIdentifier !== expectedID) throw new Error(`Identificador inesperado: ${info.CFBundleIdentifier}`);
     if (info.ProbeVariant !== variant) throw new Error('Variante não corresponde ao pacote.');
     validateDeviceFamily(info, family, expectedID);
+    validateLaunchScreen(info, path);
     const executable = resolve(path, info.CFBundleExecutable);
     const build = execFileSync('xcrun', ['vtool', '-show-build', executable], { encoding: 'utf8' });
     if (!new RegExp(`platform\\s+${platform}\\s`).test(build)) throw new Error(`Não é binário para dispositivo ${platform}: ${build}`);
