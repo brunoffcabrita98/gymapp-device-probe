@@ -31,3 +31,16 @@ O ficheiro legado preservado e a manutenção do bundle ID não substituem a val
 - Testes de interface: arranque da aplicação derivada e acesso aos formulários nativos. Indicar sempre separadamente o que foi efetivamente executado no simulador e no dispositivo.
 
 As dependências de execução foram atualizadas dentro dos intervalos de versões compatíveis via `npm audit fix`. Os resultados da auditoria devem ser revalidados no momento da compilação; não são aplicadas atualizações principais forçadas.
+
+## Correção de configuração do pacote já compilado
+
+O build 15 compilou os dois executáveis, mas encerrou no arranque: o plugin nativo opcional SplashScreen exigia um storyboard ausente. As compilações novas incluem o storyboard. Se os runners macOS estiverem indisponíveis, `scripts/repackage-config.py` permite desativar apenas esse plugin no nosso IPA original sem assinatura. O frontend já trata a ausência do plugin em `handOverFromLaunchScreen`; o ecrã inicial HTML permanece disponível.
+
+O script aceita exclusivamente o SHA-256 conhecido do build 15. Confirma que o código Swift e o frontend não mudaram desde a compilação, mantém os dois executáveis e todos os media byte a byte, preserva permissões ZIP, atualiza os números de build nos dois Info.plist e regista separadamente a compilação original e o empacotamento. Nunca assina aplicações nem aceita uma aplicação assinada. Esta entrega exige assinatura posterior pelo Sideloadly e não equivale a uma nova execução dos testes UI.
+
+Executar com Python 3.11 ou superior, a partir de um checkout limpo do commit de empacotamento:
+
+```powershell
+python Fork/scripts/repackage-config.py build/artifacts/full-15/ipa/GymApp-unsigned.ipa build/artifacts/full-20/ipa/GymApp.ipa --build 20 --source-commit (git rev-parse HEAD)
+python -m unittest discover -s Fork/tests -p "test_*.py"
+```

@@ -19,4 +19,6 @@ xcuserdata/
 .env
 .env.*
 node_modules/
+__pycache__/
+*.pyc
 ANALISE_VIABILIDADE.md
