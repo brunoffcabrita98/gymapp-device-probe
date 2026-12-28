@@ -1,6 +1,6 @@
 # GymApp — fork pessoal do openGym
 
-A versão 0.3.0 passa a usar a aplicação openGym completa em modo mobile local, com o catálogo e as demonstrações originais. A base está fixada em `DuarteSantos8/openGym@1160bc003c7f568482331a089dcba18e6a472036`. O protótipo SwiftUI anterior permanece no código e fornece o Perfil nativo com medições, alimentação e cópias JSON.
+A versão 0.4.0 usa o motor e o catálogo openGym com uma interface GymApp única, em português de Portugal: **Treinar, Exercícios, Evolução e Perfil**. Planos, sessões, histórico, medições, alimentação e objetivos partilham o mesmo aspeto. A base está fixada em `DuarteSantos8/openGym@1160bc003c7f568482331a089dcba18e6a472036`.
 
 A entrega continua a ser **um único `GymApp-unsigned.ipa`**, com iPhone e companion Watch. A instalação e os sensores no relógio continuam por validar; a utilização no iPhone não depende deles.
 
@@ -17,7 +17,7 @@ Não é necessário esta conversa nem um servidor nosso para usar a aplicação 
 1. Instalar Node 24 e Git no Windows e clonar este repositório.
 2. Obter a base fixada em `build/opengym-fork` com Git e fazer checkout da revisão indicada acima. Esta pasta é uma cache de construção e está ignorada no repositório principal.
 3. Executar `node Fork/scripts/build-fork.mjs --prepare-only`, depois `npm ci` dentro de `build/opengym-fork/frontend`.
-4. As alterações mantidas são `Fork/patches/`, módulos em `Fork/Web/` e fontes iOS em `Fork/NativeShell/` e `Native/`. As alterações feitas apenas na cache `build/` não são publicadas por um push do repositório principal; devem ser preservadas num patch antes de reconstruir.
+4. As alterações mantidas são `Fork/patches/`, módulos em `Fork/Web/`, a interface em `Fork/UI/` e fontes iOS em `Fork/NativeShell/` e `Native/`. As alterações feitas apenas na cache `build/` não são publicadas por um push do repositório principal; devem ser preservadas num patch antes de reconstruir.
 5. Executar `node Fork/scripts/build-fork.mjs` e `npm run check` na raiz. Testes de migração: `node --test Fork/tests/gymapp-migration.test.mjs`.
 6. Enviar as alterações para `main`. O workflow compila e disponibiliza o IPA em Actions. Usar Sideloadly com a mesma identidade para atualizar o iPhone.
 
@@ -29,7 +29,15 @@ O identificador iPhone mantém-se `com.brunoffcabrita98.gymapp.probe`. Atualizar
 
 A migração inicial lê e preserva o JSON da versão 0.2.0. Só importa planos e treinos quando o armazenamento OpenGym está vazio. Mantém datas, séries, cargas, repetições, pausas e notas. Correspondências de exercícios são explícitas; os restantes são preservados como personalizados. Não há migração destrutiva nem substituição silenciosa de um armazenamento OpenGym existente.
 
-Medições, alimentos e objetivos continuam no armazenamento GymApp original, acessível em **Calorias e medições**. Não existe sincronização automática destes dados com as medições próprias do OpenGym. O modo mobile mantém os treinos localmente, incluindo um ficheiro privado; funcionalidades externas opcionais só devem ser configuradas pelo utilizador se as pretender usar.
+Medições, alimentos e objetivos continuam no armazenamento GymApp original, acessível diretamente em **Perfil**, através da ponte nativa. Os treinos usam o armazenamento local do motor OpenGym. **Exportar cópia** reúne ambos num JSON; não inclui os ficheiros pessoais de fotografia ou vídeo. A interface atual permite exportar, mas ainda não disponibiliza um restauro deste novo formato. Não existe sincronização bidirecional com o campo de peso antigo do OpenGym, que permanece preservado nos dados de treino.
+
+O catálogo contém 5 632 exercícios com nomes portugueses. Existem instruções portuguesas para 1 324; os restantes apresentam a demonstração original e um aviso sobre a revisão das instruções. Séries avançadas importadas (por exemplo drop sets) ficam preservadas e protegidas de edição nesta interface.
+
+## Apple Watch
+
+O companion lê frequência cardíaca, média, máximo e energia ativa estimada pelo HealthKit e envia os dados pelo WatchConnectivity. A associação exige os identificadores do treino e da sessão. Ausência de amostras e medições antigas são indicadas explicitamente. A receção de um comando não confirma a sua execução.
+
+Não existe instalação automática garantida com a conta gratuita e o Sideloadly. É necessário o companion estar instalado e autorizado no relógio. Abrir a aplicação no Watch manualmente; o iPhone não o lança através do HealthKit. Não está implementada a recuperação de uma sessão HealthKit após o processo do relógio ser terminado. Compilar o IPA, instalar o companion e confirmar sensores no equipamento são validações distintas. Não é necessário contratar serviços para construir este código.
 
 ## Build e evidência
 

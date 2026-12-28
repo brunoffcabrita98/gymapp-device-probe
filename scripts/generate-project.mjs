@@ -29,6 +29,7 @@ export function specification(variant, directory, config) {
   const source = path => relative(directory, resolve(root, path)).replaceAll('\\', '/');
   const baseInfo = {
     CFBundleDisplayName: config.displayName,
+    CFBundleDevelopmentRegion: 'pt',
     CFBundleShortVersionString: config.version,
     CFBundleVersion: config.buildNumber,
     CFBundleName: '$(PRODUCT_NAME)',
@@ -87,7 +88,7 @@ export function specification(variant, directory, config) {
       WKCompanionAppBundleIdentifier: config.bundleId, WKWatchOnly: false,
       WKSupportsRunningWithoutiOSApp: false,
       ...(health ? {
-        NSHealthShareUsageDescription: 'Ler a frequência cardíaca durante a sessão que iniciar no relógio.',
+        NSHealthShareUsageDescription: 'Ler frequência cardíaca e energia ativa durante o treino iniciado no relógio.',
         NSHealthUpdateUsageDescription: 'Guardar na aplicação Saúde a sessão de treino que decidir concluir.',
         WKBackgroundModes: ['workout-processing']
       } : {}) });

@@ -29,6 +29,8 @@ if (existsSync(patches)) {
 
 const webSources = resolve(root, 'Fork/Web');
 if (existsSync(webSources)) cpSync(webSources, resolve(frontend, 'src/lib'), { recursive: true });
+const uiSources = resolve(root, 'Fork/UI');
+if (existsSync(uiSources)) cpSync(uiSources, resolve(frontend, 'src/lib'), { recursive: true });
 if (process.argv.includes('--prepare-only')) {
   console.log('Patches e módulos do fork aplicados antes de npm ci.');
   process.exit(0);
@@ -56,7 +58,7 @@ try {
   if (!nativeConfig.packageClassList?.includes('FilesystemPlugin')) throw new Error('O CLI não registou FilesystemPlugin no manifesto iOS.');
   for (const name of ['LICENSE', 'NOTICE.md']) cpSync(resolve(source, name), resolve(output, 'public', name));
   cpSync(resolve(root, 'Fork'), resolve(output, 'public/gymapp-corresponding-source'), {
-    recursive: true, filter: path => !path.includes(`${String.fromCharCode(92)}node_modules`) && !path.includes('/node_modules')
+    recursive: true, filter: path => !path.includes(`${String.fromCharCode(92)}node_modules`) && !path.includes('/node_modules') && !path.includes('__pycache__') && !path.endsWith('.pyc')
   });
   writeFileSync(resolve(output, 'fork-build.json'), JSON.stringify({ upstream: 'DuarteSantos8/openGym', commit: expected, media: 'unmodified-180px', mobile: true }, null, 2) + '\n');
 } finally {

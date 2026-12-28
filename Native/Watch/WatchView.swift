@@ -32,6 +32,12 @@ struct WatchView: View {
                         }
                     } else { Text("Sem amostras cardíacas").font(.caption) }
                     if workout.active {
+                        TimelineView(.periodic(from: .now, by: 1)) { _ in
+                            Text("\(Int(workout.elapsedSeconds) / 60) min · \(Int(workout.elapsedSeconds) % 60) s").monospacedDigit()
+                        }
+                        if let average = workout.averageBpm { Text("Média: \(Int(average)) bpm").font(.caption) }
+                        if let maximum = workout.maxBpm { Text("Máximo: \(Int(maximum)) bpm").font(.caption) }
+                        if let energy = workout.activeEnergyKcal { Text("\(energy.formatted(.number.precision(.fractionLength(0)))) kcal ativas").font(.caption) }
                         Text("Séries no Watch: \(workout.sets)")
                         Button("Registar série") { workout.recordSet() }.disabled(workout.paused || workout.busy)
                         Button(workout.paused ? "Retomar" : "Pausar") { workout.togglePause() }.disabled(workout.busy)

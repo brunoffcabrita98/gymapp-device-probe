@@ -64,6 +64,11 @@ jobs:
           src/lib/onerm.test.js src/lib/finish-workout.test.js src/lib/workout-date.test.js
           src/sheets.weight-input.test.jsx src/sheets.config-typing.test.jsx
           src/sheets.weighin.test.jsx src/lib/gymapp-migration-store.test.js --reporter=dot
+      - name: Testar interface unificada e biometria sem dados inventados
+        working-directory: build/opengym-fork/frontend
+        run: >-
+          npx vitest run src/lib/gymapp-domain.test.js src/lib/gymapp-platform.test.js
+          src/lib/gymapp-locale.test.js --reporter=dot
       - name: Testar regras locais e protocolo Swift
         run: swift test
       - name: Instalar XcodeGen verificado

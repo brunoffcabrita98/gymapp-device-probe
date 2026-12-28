@@ -3,6 +3,9 @@ import Foundation
 import WatchConnectivity
 
 final class ProbeLink: NSObject, ObservableObject, WCSessionDelegate {
+    static let shared = ProbeLink()
+    var commandHandler: ((ProbePacket) -> Void)?
+    private(set) var latestCommand: ProbePacket?
     @Published private(set) var activated = false
     @Published private(set) var reachable = false
     @Published private(set) var paired = false
@@ -15,6 +18,46 @@ final class ProbeLink: NSObject, ObservableObject, WCSessionDelegate {
     private let store: UserDefaults
     private var link: WCSession?
     private static let workoutKey = "probe.latestWorkout.v1"
+    private var pendingCommand: ProbePacket?
+
+    var available: Bool { link != nil }
+    func report(_ message: String) { notice = message }
+
+    func sendCommand(action: String, workoutID: String, sessionID: String) -> [String: Any] {
+        let previous = (store.object(forKey: "gym.watch.commandSequence") as? NSNumber)?.int64Value ?? 0
+        guard let sequence = WatchCommandLedger.nextSequence(after: previous) else {
+            return ["queued": false, "message": "Não foi possível gerar uma sequência válida. Verifica a data do iPhone."]
+        }
+        let packet = ProbePacket(kind: "command", message: "Comando do treino", sessionID: sessionID,
+                                 sequence: sequence, workoutID: workoutID, action: action)
+        guard packet.isValid else { return ["queued": false, "message": "Comando ou identificadores inválidos."] }
+        guard available else { return ["queued": false, "message": "WatchConnectivity indisponível."] }
+        store.set(NSNumber(value: sequence), forKey: "gym.watch.commandSequence")
+        pendingCommand = packet
+        send(packet, durable: true)
+        return ["queued": true, "message": notice, "sessionID": sessionID]
+    }
+
+    func snapshot() -> [String: Any] {
+        refresh()
+        var result: [String: Any] = ["available": available, "activated": activated, "paired": paired,
+                                   "installed": installed, "reachable": reachable, "notice": notice]
+        if let packet = workout {
+            var current: [String: Any] = ["sessionID": packet.sessionID ?? "", "state": packet.state ?? "unknown",
+                                          "completedSets": packet.completedSets ?? 0]
+            if let value = packet.workoutID { current["workoutID"] = value }
+            if let value = packet.heartRate { current["bpm"] = value }
+            if let value = packet.averageBpm { current["averageBpm"] = value }
+            if let value = packet.maxBpm { current["maxBpm"] = value }
+            if let value = packet.activeEnergyKcal { current["activeEnergyKcal"] = value }
+            if let value = packet.measuredAt { current["measuredAt"] = value.timeIntervalSince1970 * 1000 }
+            if let value = packet.startedAt { current["startedAt"] = value.timeIntervalSince1970 * 1000 }
+            if let value = packet.elapsedSeconds { current["elapsedSeconds"] = value }
+            current["receivedAt"] = (receivedAt ?? packet.sentAt).timeIntervalSince1970 * 1000
+            result["current"] = current
+        }
+        return result
+    }
 
     init(store: UserDefaults = .standard) {
         self.store = store
@@ -52,14 +95,21 @@ final class ProbeLink: NSObject, ObservableObject, WCSessionDelegate {
 
     func send(_ packet: ProbePacket, durable: Bool = false) {
         guard packet.isValid, let data = try? JSONEncoder().encode(packet) else { return }
+        #if os(watchOS)
+        if packet.kind == "workout" {
+            workout = packet
+            store.set(data, forKey: Self.workoutKey)
+        }
+        #endif
         guard let link, link.activationState == .activated else {
-            notice = "Ligação ainda inativa. Volte a enviar com ambas as aplicações abertas."
+            notice = "Ligação ainda inativa; aguarda ativação. Abre a aplicação no relógio."
             return
         }
         let payload: [String: Any] = ["packet": data]
         do { try link.updateApplicationContext(payload) }
         catch { notice = "Contexto pendente: \(error.localizedDescription)" }
         if durable { link.transferUserInfo(payload) }
+        if packet.kind == "command" { pendingCommand = nil }
         if link.isReachable {
             link.sendMessage(payload, replyHandler: { _ in
                 DispatchQueue.main.async { self.notice = "Receção confirmada pelo outro dispositivo." }
@@ -75,7 +125,14 @@ final class ProbeLink: NSObject, ObservableObject, WCSessionDelegate {
         guard let data = payload["packet"] as? Data, data.count < 8192,
               let packet = try? JSONDecoder().decode(ProbePacket.self, from: data), packet.isValid else { return }
         DispatchQueue.main.async {
-            if packet.kind == "workout" {
+            if packet.kind == "command" {
+                #if os(watchOS)
+                if self.latestCommand?.id == packet.id { return }
+                self.latestCommand = packet
+                self.commandHandler?(packet)
+                #endif
+                return
+            } else if packet.kind == "workout" {
                 guard packet.supersedes(self.workout) else { return }
                 self.workout = packet
                 self.store.set(data, forKey: Self.workoutKey)
@@ -92,6 +149,10 @@ final class ProbeLink: NSObject, ObservableObject, WCSessionDelegate {
         DispatchQueue.main.async {
             self.refresh()
             self.notice = error.map { "Falha de ligação: \($0.localizedDescription)" } ?? "Ligação ativada."
+            if activationState == .activated, let packet = self.pendingCommand { self.send(packet, durable: true) }
+            #if os(watchOS)
+            if activationState == .activated, let packet = self.workout { self.send(packet, durable: true) }
+            #endif
         }
         receive(session.receivedApplicationContext)
     }

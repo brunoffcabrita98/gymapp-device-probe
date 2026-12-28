@@ -3,6 +3,7 @@ import Capacitor
 
 @main
 final class GymForkAppDelegate: UIResponder, UIApplicationDelegate {
+    private let watchLink = ProbeLink.shared
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         application.applicationSupportsShakeToEdit = false
         return true

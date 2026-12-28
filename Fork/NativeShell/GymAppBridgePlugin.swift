@@ -9,8 +9,62 @@ public class NativeGymAppBridge: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "GymAppBridge"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "readLegacy", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "openProfile", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "openProfile", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readProfile", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveProfile", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readWatchState", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "sendWatchCommand", returnType: CAPPluginReturnPromise)
     ]
+
+    @objc func readWatchState(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { call.resolve(ProbeLink.shared.snapshot()) }
+    }
+
+    @objc func sendWatchCommand(_ call: CAPPluginCall) {
+        guard let action = call.getString("action"), let workoutID = call.getString("workoutID") else {
+            call.reject("Falta a ação ou o identificador do treino."); return
+        }
+        let sessionID = call.getString("sessionID") ?? UUID().uuidString
+        DispatchQueue.main.async { call.resolve(ProbeLink.shared.sendCommand(action: action, workoutID: workoutID, sessionID: sessionID)) }
+    }
+
+    @objc func readProfile(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let store = GymStore()
+            guard store.error == nil else { call.reject(store.error!); return }
+            do { call.resolve(try Self.profileSnapshot(store.data)) }
+            catch { call.reject(error.localizedDescription) }
+        }
+    }
+
+    @objc func saveProfile(_ call: CAPPluginCall) {
+        guard let profile = call.getObject("profile"), let measurements = call.getArray("measurements"), let foods = call.getArray("foods") else {
+            call.reject("É necessário enviar perfil, medições e alimentação completos."); return
+        }
+        do {
+            let bytes = try JSONSerialization.data(withJSONObject: ["profile": profile, "measurements": measurements, "foods": foods])
+            guard bytes.count <= 25 * 1024 * 1024 else { call.reject("Os dados excedem 25 MB."); return }
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .millisecondsSince1970
+            let incoming = try decoder.decode(NativeProfilePayload.self, from: bytes)
+            DispatchQueue.main.async {
+                let store = GymStore()
+                guard store.error == nil else { call.reject(store.error!); return }
+                // GymStore validates the complete candidate and writes atomically, retaining training history.
+                store.mutate { data in data.profile = incoming.profile; data.measurements = incoming.measurements; data.foods = incoming.foods }
+                guard store.error == nil else { call.reject(store.error!); return }
+                do { call.resolve(try Self.profileSnapshot(store.data)) }
+                catch { call.reject(error.localizedDescription) }
+            }
+        } catch { call.reject("Dados de perfil inválidos: \(error.localizedDescription)") }
+    }
+
+    private static func profileSnapshot(_ data: GymData) throws -> [String: Any] {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        let payload = NativeProfilePayload(profile: data.profile, measurements: data.measurements, foods: data.foods)
+        return try JSONSerialization.jsonObject(with: encoder.encode(payload)) as? [String: Any] ?? [:]
+    }
 
     @objc func readLegacy(_ call: CAPPluginCall) {
         let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -49,7 +103,7 @@ public class NativeGymAppBridge: CAPPlugin, CAPBridgedPlugin {
 
 private struct NativeGymProfileContainer: View {
     @StateObject private var store = GymStore()
-    @StateObject private var link = ProbeLink()
+    @StateObject private var link = ProbeLink.shared
     let close: () -> Void
 
     var body: some View {
@@ -65,4 +119,10 @@ private struct NativeGymProfileContainer: View {
                 Button("OK") { store.error = nil }
             } message: { Text(store.error ?? "") }
     }
+}
+
+private struct NativeProfilePayload: Codable {
+    let profile: UserProfile
+    let measurements: [BodyMeasurement]
+    let foods: [FoodEntry]
 }

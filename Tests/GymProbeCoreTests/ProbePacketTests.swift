@@ -5,7 +5,7 @@ import XCTest
 final class ProbePacketTests: XCTestCase {
     private let session = "11111111-1111-4111-8111-111111111111"
 
-    private func fixture(sequence: Int, state: String = "running", started: Double = 100,
+    private func fixture(sequence: Int64, state: String = "running", started: Double = 100,
                          sessionID: String? = nil, version: Int = 1, rate: Double? = nil) throws -> ProbePacket {
         var object: [String: Any] = ["version": version, "id": UUID().uuidString,
             "sentAt": started + Double(sequence), "kind": "workout", "message": "Sessão de diagnóstico",

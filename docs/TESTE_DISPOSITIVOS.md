@@ -29,9 +29,9 @@ Estes são critérios de aceitação a confirmar no equipamento; não constituem
 | Conclusão | Terminar um treino e consultar o resumo e o histórico; não duplicar a sessão ao reabrir. |
 | Evolução | Confirmar que recordes e estatísticas derivam dos registos reais; nenhum histórico inventado. |
 | Medições e alimentação | Guardar medições e alimentos/calorias manuais; reabrir e confirmar os valores. |
-| Cópia local | Exportar dados para localização privada e confirmar a leitura do ficheiro antes de depender da cópia. Testar importação apenas depois de preservar a exportação atual. |
+| Cópia local | No Perfil, usar Exportar cópia e guardar o JSON num local privado. Confirmar que contém treino e perfil. Os ficheiros pessoais de fotografia e vídeo não são incluídos. |
 
-A importação de uma cópia pode substituir os registos locais. Rever o aviso da aplicação e guardar primeiro uma exportação atual. Não enviar exportações com medições ou histórico para o repositório público.
+A interface 0.4.0 ainda não expõe o restauro do novo formato de cópia. Não enviar exportações com medições ou histórico para o repositório público.
 
 ## Watch e Saúde
 
@@ -40,9 +40,9 @@ A instalação e a leitura no relógio continuam por validar com a conta gratuit
 | Ação | Resultado esperado |
 |---|---|
 | Abrir ambas as aplicações | Emparelhamento, instalação e contacto imediato apresentados como estados separados. Sessão de comunicação ativa não significa app instalada. |
-| Enviar mensagem | Mensagem e confirmação quando os dispositivos estão disponíveis; erros explícitos quando não estão. |
+| Associar ao treino do iPhone | Com um treino ativo, enviar a associação e abrir o companion. Confirmar que os dados recebidos pertencem ao treino e à sessão corretos. Um comando em fila ainda não confirma execução. |
 | Iniciar sessão no Watch | Pedido de autorização HealthKit por ação do utilizador, seguido de estado de execução ou erro. |
-| Aguardar com o relógio no pulso | Amostra cardíaca real e hora de medição, ou indicação de ausência de dados; sem valores fabricados. |
+| Aguardar com o relógio no pulso | Amostra cardíaca real e hora, média, máximo e energia ativa estimada quando disponíveis. Indicação de ausência ou desatualização, sem valores fabricados. |
 | Pausar e retomar no Watch | Estado refletido no telefone após receção. |
 | Terminar e guardar | Termina e cria um treino real na Saúde. |
 | Nova sessão, seguida de descartar | Termina sem criar outro treino na Saúde. |
